@@ -8,6 +8,11 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
+// Resolve WPF/Windows Forms name collisions.
+using Color = System.Windows.Media.Color;
+using MessageBox = System.Windows.MessageBox;
+using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
+
 namespace NOVACursors;
 
 public partial class MainWindow
