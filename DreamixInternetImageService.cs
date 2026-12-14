@@ -36,9 +36,9 @@ internal sealed class DreamixInternetImageService
         string query = CleanQuery(prompt);
         if (query.Length < 2) throw new InvalidOperationException("Bitte gib ein konkretes Motiv für die Bildersuche ein.");
 
-        const int targetResults = 1000;
-        const int pageSize = 100;
-        const int maxPages = 10;
+        const int targetResults = 10000;
+        const int pageSize = 10000;
+        const int maxPages = 10000;
         var candidates = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string baseUrl = "https://www.google.com/search?tbm=isch&hl=de&num=100&q=" + Uri.EscapeDataString(query);
