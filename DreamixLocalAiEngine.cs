@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
@@ -25,7 +23,7 @@ internal sealed class DreamixLocalAiEngine
 {
     private static readonly HttpClient LocalHttp = new() { Timeout = TimeSpan.FromMinutes(3) };
 
-    // Standard-Ports für lokales Ollama (LLM) und Forge / Automatic1111 (Bild-KI)
+    // Standard-Ports für lokales Ollama (Prompt-Überlegung) und Forge / Automatic1111 (Bild-KI)
     private const string OllamaUrl = "http://127.0.0.1:11434/api/generate";
     private const string SdWebUiUrl = "http://127.0.0.1:7860/sdapi/v1/txt2img";
 
@@ -40,13 +38,11 @@ internal sealed class DreamixLocalAiEngine
     {
         report?.Invoke("Dreamix analysiert deine Idee und denkt über Details, Silhouette und Licht nach …");
 
-        // 1. Schritt: Selbst über den Prompt nachdenken (LLM + Wissen + Stilregeln)
         var (thoughtProcess, positivePrompt, negativePrompt) =
             await ThinkAboutPromptAsync(rawPrompt, style, knowledge, researchContext, report, ct);
 
         report?.Invoke("Gedankengang abgeschlossen. Starte detailreiche Bildgenerierung …");
 
-        // 2. Schritt: Lokale Bild-KI ansprechen (0 € Kosten)
         try
         {
             byte[] pngBytes = await GenerateViaLocalStableDiffusionAsync(positivePrompt, negativePrompt, ct);
@@ -55,7 +51,7 @@ internal sealed class DreamixLocalAiEngine
             Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
             await File.WriteAllBytesAsync(rawTempPath, pngBytes, ct);
 
-            report?.Invoke("Bild generiert! Stelle Motiv für den Cursor frei und schärfe Details …");
+            report?.Invoke("Bild generiert! Stelle Motiv für den Cursor frei und zentriere es …");
             RemoveBackgroundAndCenter(rawTempPath, outputPath);
             try { File.Delete(rawTempPath); } catch { }
 
@@ -68,7 +64,6 @@ internal sealed class DreamixLocalAiEngine
         }
         catch (Exception ex)
         {
-            // Fallback auf deine bestehende Vektor-Engine, falls SD WebUI noch nicht läuft
             report?.Invoke($"Lokale Bild-KI nicht erreichbar ({ex.Message}). Nutze integrierte Vektor-Engine als Fallback …");
             var fallbackEngine = new DreamixDrawingEngine();
             fallbackEngine.CreatePng(positivePrompt, style, outputPath, knowledge, researchContext);
@@ -99,7 +94,9 @@ internal sealed class DreamixLocalAiEngine
             "3. Wie bleibt der Hintergrund sauber isolierbar? " +
             "Antworte STRIKT als JSON mit den Feldern: " +
             "{\"thought\":\"deine Überlegung auf Deutsch\",\"positive_en\":\"detaillierter englischer Stable-Diffusion-Prompt\",\"negative_en\":\"englischer Negativ-Prompt\"}. " +
-            "WICHTIG für positive_en: Immer ein einzelnes zentriertes Objekt auf einfarbigem schlichtem hellgrauem Studio-Hintergrund (isolated single object, centered, solid plain light gray background #E6E6E6, no drop shadow on background), extrem detaillierte Texturen, scharfe Konturen.";
+            "WICHTIG für positive_en: Immer ein einzelnes zentriertes Objekt auf einfarbigem schlichtem hellgrauem Studio-Hintergrund " +
+            "(isolated single object, centered, solid plain light gray background #E5E5E5, no drop shadow on background), " +
+            "extrem detaillierte Texturen, scharfe Konturen.";
 
         string userMessage =
             $"Nutzerwunsch: {rawPrompt}\n" +
@@ -111,7 +108,7 @@ internal sealed class DreamixLocalAiEngine
         {
             var payload = new
             {
-                model = "qwen2.5:3b", // Alternativ: "llama3.2:3b" oder "gemma2:2b"
+                model = "qwen2.5:3b",
                 prompt = systemInstruction + "\n\n" + userMessage,
                 format = "json",
                 stream = false,
@@ -127,27 +124,27 @@ internal sealed class DreamixLocalAiEngine
                 string llmReply = outer.RootElement.GetProperty("response").GetString() ?? "";
                 using var inner = JsonDocument.Parse(llmReply);
 
-                string thought = inner.RootElement.GetProperty("thought").GetString() ?? "";
-                string pos = inner.RootElement.GetProperty("positive_en").GetString() ?? "";
-                string neg = inner.RootElement.GetProperty("negative_en").GetString() ?? "";
+                string thought = inner.RootElement.TryGetProperty("thought", out var t) ? t.GetString() ?? "" : "";
+                string pos = inner.RootElement.TryGetProperty("positive_en", out var p) ? p.GetString() ?? "" : "";
+                string neg = inner.RootElement.TryGetProperty("negative_en", out var n) ? n.GetString() ?? "" : "";
 
                 if (!string.IsNullOrWhiteSpace(pos))
                 {
-                    report?.Invoke("Dreamix-Gedanke: " + thought);
+                    if (!string.IsNullOrWhiteSpace(thought))
+                        report?.Invoke("Dreamix-Gedanke: " + thought);
                     return (thought, pos, neg);
                 }
             }
         }
         catch
         {
-            // Falls Ollama nicht installiert/gestartet ist -> intelligenter Regel-Thinker
+            // Falls Ollama nicht läuft, greift automatisch der Regel-Thinker.
         }
 
-        return BuildRuleBasedThought(rawPrompt, style, researchContext);
+        return BuildRuleBasedThought(rawPrompt, style);
     }
 
-    private static (string Thought, string Positive, string Negative) BuildRuleBasedThought(
-        string rawPrompt, string style, string researchContext)
+    private static (string Thought, string Positive, string Negative) BuildRuleBasedThought(string rawPrompt, string style)
     {
         string styleDetails = style.ToLowerInvariant() switch
         {
@@ -156,7 +153,7 @@ internal sealed class DreamixLocalAiEngine
             var s when s.Contains("pixel") => "masterpiece 32-bit pixel art icon, crisp pixel clusters, selective outlining, vibrant palette, clean dithering",
             var s when s.Contains("fantasy") => "ornate filigree engravings, enchanted glowing runes, brushed gold and translucent gemstone textures, dramatic studio rim light",
             var s when s.Contains("minimal") => "sleek geometric vector emblem, brushed aluminum and matte glass finish, ultra-clean edges, subtle ambient occlusion",
-            _ => "intricate surface micro-details, realistic material shaders, crisp silhouette, volumetric studio lighting, 8k game asset icon"
+            _ => "intricate surface micro-details, realistic material shaders, crisp silhouette, volumetric studio lighting, detailed game asset icon"
         };
 
         string thought =
@@ -179,7 +176,6 @@ internal sealed class DreamixLocalAiEngine
         string negativePrompt,
         CancellationToken ct)
     {
-        // Optimiert für NVIDIA T500 (4 GB VRAM): 512x512 nativ, 28 Steps, DPM++ 2M Karras
         var payload = new
         {
             prompt = positivePrompt,
@@ -219,7 +215,6 @@ internal sealed class DreamixLocalAiEngine
         byte[] pixels = new byte[stride * height];
         converted.CopyPixels(pixels, stride, 0);
 
-        // Durchschnittliche Randfarbe über alle 4 Ränder bestimmen
         long rr = 0, gg = 0, bb = 0, samples = 0;
         for (int x = 0; x < width; x += 4)
         {
@@ -232,7 +227,6 @@ internal sealed class DreamixLocalAiEngine
         }
         int bgB = (int)(bb / samples), bgG = (int)(gg / samples), bgR = (int)(rr / samples);
 
-        // Flood-Fill + weiche Kanten-Glättung (Anti-Aliasing) für saubere Cursor-Ränder
         bool[] visited = new bool[width * height];
         int[] queue = new int[width * height];
         int head = 0, tail = 0;
@@ -262,7 +256,6 @@ internal sealed class DreamixLocalAiEngine
             Enqueue(x - 1, y); Enqueue(x + 1, y); Enqueue(x, y - 1); Enqueue(x, y + 1);
         }
 
-        // Bounding-Box des freigestellten Motivs finden, damit es den Cursor optimal ausfüllt
         int minX = width, minY = height, maxX = 0, maxY = 0;
         for (int y = 0; y < height; y++)
         {
