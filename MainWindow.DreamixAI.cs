@@ -22,6 +22,7 @@ public partial class MainWindow
     private DreamixKnowledgeStore? dreamixKnowledge;
     private readonly DreamixResearchService dreamixResearch = new();
     private readonly DreamixDrawingEngine dreamixDrawing = new();
+    private readonly DreamixInternetImageService dreamixInternetImages = new();
     private string dreamixLastPrompt = "";
     private string dreamixLastStyle = "";
     private string dreamixLastFeatures = "";
@@ -67,32 +68,21 @@ public partial class MainWindow
 
         try
         {
-            // Offline-first: network access is disabled unless the user explicitly opts in.
+            // Research is optional and never blocks local creation when the network is unavailable.
             DreamixResearchLogList.Items.Clear();
-            IReadOnlyList<string> facts = Array.Empty<string>();
-            if (DreamixOnlineResearchCheckBox.IsChecked == true)
+            var facts = await dreamixResearch.ResearchAsync(description, message =>
             {
-                DreamixResearchLogList.Items.Add(DateTime.Now.ToString("HH:mm:ss") + "  Optionale Online-Recherche gestartet …");
-                facts = await dreamixResearch.ResearchAsync(description, message =>
+                Dispatcher.Invoke(() =>
                 {
-                    Dispatcher.Invoke(() =>
-                    {
-                        DreamixResearchLogList.Items.Add(DateTime.Now.ToString("HH:mm:ss") + "  " + message);
-                        if (DreamixResearchLogList.Items.Count > 80) DreamixResearchLogList.Items.RemoveAt(0);
-                        DreamixResearchLogList.ScrollIntoView(DreamixResearchLogList.Items[DreamixResearchLogList.Items.Count - 1]);
-                    });
+                    DreamixResearchLogList.Items.Add(DateTime.Now.ToString("HH:mm:ss") + "  " + message);
+                    if (DreamixResearchLogList.Items.Count > 80) DreamixResearchLogList.Items.RemoveAt(0);
+                    DreamixResearchLogList.ScrollIntoView(DreamixResearchLogList.Items[DreamixResearchLogList.Items.Count - 1]);
                 });
-                Knowledge.AddResearch(description, facts);
-            }
-            else
-            {
-                DreamixResearchLogList.Items.Add(DateTime.Now.ToString("HH:mm:ss") + "  Offline-Modus: keine Internetverbindung wird verwendet.");
-                DreamixResearchLogList.Items.Add(DateTime.Now.ToString("HH:mm:ss") + "  Lokale Motiv- und Stilregeln werden verwendet.");
-            }
-
+            });
+            Knowledge.AddResearch(description, facts);
             DreamixStatusText.Text = facts.Count > 0
-                ? $"{facts.Count} Recherchehinweise gefunden. Dreamix erstellt den Entwurf lokal …"
-                : "Dreamix erstellt den Entwurf vollständig lokal …";
+                ? $"{facts.Count} passende Recherchehinweise gefunden. Dreamix zeichnet das erkannte Motiv lokal …"
+                : "Keine passenden Online-Quellen erreichbar. Dreamix erstellt den Entwurf mit lokalen Motivregeln …";
 
             string researchContext = string.Join(" ", facts);
             dreamixLastFeatures = dreamixDrawing.DetectFeatures(description, style, researchContext);
@@ -120,7 +110,7 @@ public partial class MainWindow
             Knowledge.AddExperience(description, style, dreamixLastFeatures, 3);
             DreamixGoodButton.IsEnabled = true;
             DreamixBadButton.IsEnabled = true;
-            DreamixStatusText.Text = "Fertig! Dreamix hat den Entwurf lokal gezeichnet. Bewerte das Ergebnis, damit die lokalen Designgewichtungen angepasst werden.";
+            DreamixStatusText.Text = "Fertig! Dreamix hat den Cursor lokal gezeichnet. Bewerte das Ergebnis, damit sie ihre Designregeln verbessert.";
             DreamixLearningText.Text = Knowledge.BuildLearningSummary();
         }
         catch (Exception ex)
@@ -132,6 +122,69 @@ public partial class MainWindow
         finally
         {
             DreamixGenerateButton.IsEnabled = true;
+        }
+    }
+
+    private async void DreamixUseInternetImage_Click(object sender, RoutedEventArgs e)
+    {
+        string description = DreamixPromptBox.Text.Trim();
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            DreamixStatusText.Text = "Bitte beschreibe zuerst das Motiv, nach dem gesucht werden soll.";
+            return;
+        }
+
+        DreamixGenerateButton.IsEnabled = false;
+        DreamixInternetImageButton.IsEnabled = false;
+        DreamixSaveButton.IsEnabled = false;
+        DreamixAddButton.IsEnabled = false;
+        DreamixResearchLogList.Items.Clear();
+        DreamixStatusText.Text = "Suche ein frei lizenziertes Internetbild und bereite es lokal auf …";
+        try
+        {
+            string outputFolder = Path.Combine(root, "DreamixAI", "InternetImages");
+            var result = await dreamixInternetImages.SearchAndPrepareAsync(description, outputFolder, message =>
+            {
+                Dispatcher.Invoke(() =>
+                {
+                    DreamixResearchLogList.Items.Add(DateTime.Now.ToString("HH:mm:ss") + "  " + message);
+                    if (DreamixResearchLogList.Items.Count > 80) DreamixResearchLogList.Items.RemoveAt(0);
+                    DreamixResearchLogList.ScrollIntoView(DreamixResearchLogList.Items[DreamixResearchLogList.Items.Count - 1]);
+                });
+            });
+
+            dreamixGeneratedPng = result.ImagePath;
+            dreamixLastPrompt = description;
+            dreamixLastStyle = (DreamixStyleBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Modern / Clean";
+            dreamixLastFeatures = "internet-image,background-removal,transparent-background";
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.UriSource = new Uri(Path.GetFullPath(dreamixGeneratedPng));
+            bitmap.EndInit();
+            bitmap.Freeze();
+            DreamixPreviewImage.Source = bitmap;
+            DreamixPreviewImage.Visibility = Visibility.Visible;
+            DreamixEmptyPreviewText.Visibility = Visibility.Collapsed;
+            DreamixSaveButton.IsEnabled = true;
+            DreamixAddButton.IsEnabled = true;
+            DreamixGoodButton.IsEnabled = true;
+            DreamixBadButton.IsEnabled = true;
+            Knowledge.AddImageSample(result.SourceTitle, result.ImagePath, dreamixLastFeatures);
+            DreamixLearningText.Text = Knowledge.BuildLearningSummary();
+            DreamixStatusText.Text = "Internetbild vorbereitet. Lizenz: " + result.License + ". Quelle und Urheberhinweise: " + result.AttributionPath;
+            DreamixResearchLogList.Items.Add("Quelle: " + result.SourceUrl);
+        }
+        catch (Exception ex)
+        {
+            DreamixStatusText.Text = "Internetbild konnte nicht verarbeitet werden: " + ex.Message;
+            MessageBox.Show("Dreamix konnte kein geeignetes, frei lizenziertes Bild finden oder bearbeiten.\n\n" + ex.Message,
+                "Dreamix AI – Internetbild", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        finally
+        {
+            DreamixGenerateButton.IsEnabled = true;
+            DreamixInternetImageButton.IsEnabled = true;
         }
     }
 
