@@ -79,6 +79,32 @@
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="8,5"/>
         </Style>
+        <Style x:Key="CursorCardButtonStyle" TargetType="Button"
+               BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="CardBorder" Background="Transparent"
+                                BorderBrush="Transparent" BorderThickness="1"
+                                CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#C084FC"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#D8B4FE"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="CardBorder" Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid x:Name="RootGrid" Margin="22" Background="Transparent">
@@ -110,7 +136,9 @@
             <Button x:Name="MusicTabButton" Content="♫  SOUND-STEUERUNG"
                     Click="ShowMusic_Click" Width="165" Margin="0,0,10,0"/>
             <Button x:Name="CursorAnimationTabButton" Content="✦  CURSOR ANIMATION"
-                    Click="ShowCursorAnimation_Click" Width="175" Margin="0"/>
+                    Click="ShowCursorAnimation_Click" Width="175" Margin="0,0,10,0"/>
+            <Button x:Name="ClickLabTabButton" Content="◎  KLICKLABOR"
+                    Click="ShowClickLab_Click" Width="145" Margin="0"/>
         </WrapPanel>
 
         <!-- CURSOR-ANIMATION -->
@@ -282,8 +310,8 @@
                 </ScrollViewer>
             </Border>
 
-            <Border Grid.Column="1" Background="#110C1D" BorderBrush="#39264F"
-                    BorderThickness="1" CornerRadius="16" Padding="18">
+            <Border Grid.Column="1" Background="Transparent" BorderBrush="Transparent"
+                    BorderThickness="0" CornerRadius="16" Padding="18">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top">
                         <TextBlock Text="MEINE CURSOR" Foreground="#C084FC"
@@ -321,15 +349,17 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Button Width="145" Height="187" Margin="0,0,12,12"
+                                    <Button Style="{StaticResource CursorCardButtonStyle}"
+                                            Width="145" Height="187" Margin="0,0,12,12"
                                             Padding="8" Click="Select_Click" Tag="{Binding}"
                                             PreviewMouseRightButtonDown="CursorCard_RightClick"
                                             PreviewMouseLeftButtonDown="CursorCard_LeftClick"
-                                            Background="#1B122A">
+                                            Background="Transparent" BorderBrush="Transparent"
+                                            BorderThickness="1">
                                         <Grid>
                                             <StackPanel>
-                                                <Border Background="#100B19" CornerRadius="8"
-                                                        Height="125" Padding="5">
+                                                <Border Background="Transparent" BorderThickness="0"
+                                                        CornerRadius="8" Height="125" Padding="5">
                                                     <Image Source="{Binding ImagePath}" Stretch="Uniform"/>
                                                 </Border>
                                                 <TextBlock Text="{Binding Name}"
@@ -358,6 +388,43 @@
                         </ItemsControl>
                     </ScrollViewer>
                 </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- KLICKLABOR -->
+        <Grid x:Name="ClickLabView" Grid.Row="2" Visibility="Collapsed">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" CornerRadius="16" Padding="18" Margin="0,0,16,0">
+                <StackPanel>
+                    <TextBlock Text="KLICKLABOR" Foreground="#D8B4FE" FontSize="20" FontWeight="Bold"/>
+                    <TextBlock Text="Stelle ein, wie viele Punkte du treffen möchtest." Foreground="#BCA9CE" TextWrapping="Wrap" Margin="0,5,0,18"/>
+                    <TextBlock Text="PUNKTGRÖSSE" Foreground="#C084FC" FontWeight="Bold" FontSize="11"/>
+                    <Slider x:Name="ClickLabSizeSlider" Minimum="12" Maximum="64" Value="28" TickFrequency="4" Margin="0,5,0,12" ValueChanged="ClickLabSizeSlider_Changed"/>
+                    <TextBlock x:Name="ClickLabSizeText" Text="28 px" Foreground="#F7F0FF" Margin="0,0,0,14"/>
+                    <TextBlock Text="VERSCHWINDZEIT" Foreground="#C084FC" FontWeight="Bold" FontSize="11"/>
+                    <Slider x:Name="ClickLabSpeedSlider" Minimum="0.5" Maximum="5" Value="2" TickFrequency="0.5" Margin="0,5,0,4" ValueChanged="ClickLabSpeedSlider_Changed"/>
+                    <TextBlock x:Name="ClickLabSpeedText" Text="2,0 Sekunden" Foreground="#F7F0FF" Margin="0,0,0,14"/>
+                    <TextBlock Text="BENÖTIGTE TREFFER" Foreground="#C084FC" FontWeight="Bold" FontSize="11"/>
+                    <TextBox x:Name="ClickLabGoalBox" Text="20" Height="34" Padding="8" Margin="0,5,0,14"/>
+                    <Border Background="#100B19" BorderBrush="#49316B" BorderThickness="1" CornerRadius="10" Padding="12">
+                        <StackPanel>
+                            <TextBlock Text="TREFFERQUOTE" Foreground="#BCA9CE" FontSize="11" FontWeight="Bold"/>
+                            <TextBlock x:Name="ClickLabAccuracyText" Text="0 %" Foreground="#D8B4FE" FontSize="28" FontWeight="Bold" Margin="0,3,0,0"/>
+                            <TextBlock x:Name="ClickLabScoreText" Text="0 / 20 Treffer" Foreground="#BCA9CE" FontSize="11"/>
+                        </StackPanel>
+                    </Border>
+                    <Button x:Name="ClickLabStartButton" Content="▶  STARTEN" Click="ClickLabStart_Click" Background="#7136A8" BorderBrush="#D8B4FE" Margin="0,16,0,0" Height="42"/>
+                    <TextBlock x:Name="ClickLabStatusText" Text="Bereit? Starte die Runde!" Foreground="#BCA9CE" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="1" Background="#110C1D" BorderBrush="#39264F" BorderThickness="1" CornerRadius="16" Padding="16">
+                <Grid>
+                    <Canvas x:Name="ClickLabCanvas" Background="Transparent" ClipToBounds="True" MouseLeftButtonDown="ClickLabCanvas_Click"/>
+                    <Border Background="#D9160F20" CornerRadius="14" HorizontalAlignment="Center" VerticalAlignment="Top" Padding="20,10" IsHitTestVisible="False">
+                        <TextBlock x:Name="ClickLabCountdownText" Text="KLICKLABOR" Foreground="#D8B4FE" FontSize="24" FontWeight="Black" HorizontalAlignment="Center"/>
+                    </Border>
+                    <TextBlock x:Name="ClickLabInstructionText" Text="Drücke auf STARTEN, um loszulegen." Foreground="#BCA9CE" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                </Grid>
             </Border>
         </Grid>
 
