@@ -402,6 +402,7 @@ public partial class MainWindow
         MusicView.Visibility = Visibility.Collapsed;
         CursorAnimationView.Visibility = Visibility.Visible;
         ClickLabView.Visibility = Visibility.Collapsed;
+        DreamixAIView.Visibility = Visibility.Collapsed;
         ClickLabTabButton.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(40, 24, 63));
         ApplyButton.Visibility = Visibility.Collapsed;
         RefreshAnimationCursorChoices();
