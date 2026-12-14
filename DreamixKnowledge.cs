@@ -25,31 +25,6 @@ internal sealed class DreamixKnowledgeStore
 
     public int ExperienceCount { get { lock (gate) return data.Experiences.Count; } }
     public int FactCount { get { lock (gate) return data.Facts.Count; } }
-    public int ImageSampleCount { get { lock (gate) return data.ImageSamples.Count; } }
-
-    public void AddImageSample(string fileName, string imagePath, string features)
-    {
-        lock (gate)
-        {
-            data.ImageSamples.Add(new DreamixImageSample
-            {
-                FileName = fileName,
-                ImagePath = imagePath,
-                Features = features,
-                AddedUtc = DateTime.UtcNow
-            });
-            // Let repeated examples gently influence the drawing engine's palette.
-            foreach (string token in features.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                if (token is "blue" or "green" or "warm-red" or "gold-yellow")
-                {
-                    if (!data.PreferenceWeights.TryGetValue(token, out int weight)) weight = 0;
-                    data.PreferenceWeights[token] = Math.Clamp(weight + 1, -20, 20);
-                }
-            }
-            SaveLocked();
-        }
-    }
 
     public void AddResearch(string topic, IEnumerable<string> facts)
     {
@@ -59,6 +34,25 @@ internal sealed class DreamixKnowledgeStore
             {
                 if (!data.Facts.Any(x => string.Equals(x.Text, fact, StringComparison.OrdinalIgnoreCase)))
                     data.Facts.Add(new DreamixFact { Topic = topic, Text = fact, AddedUtc = DateTime.UtcNow });
+            }
+            SaveLocked();
+        }
+    }
+
+    public void AddImageSample(string fileName, string imagePath, string features)
+    {
+        lock (gate)
+        {
+            data.ImageSamples.Add(new DreamixImageSample
+            {
+                FileName = fileName, ImagePath = imagePath, Features = features,
+                AddedUtc = DateTime.UtcNow
+            });
+            if (data.ImageSamples.Count > 300) data.ImageSamples.RemoveAt(0);
+            foreach (string token in features.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!data.PreferenceWeights.TryGetValue(token, out int weight)) weight = 0;
+                data.PreferenceWeights[token] = Math.Clamp(weight + 1, -20, 20);
             }
             SaveLocked();
         }
@@ -95,7 +89,7 @@ internal sealed class DreamixKnowledgeStore
             var preferred = data.PreferenceWeights.Where(x => x.Value > 0).OrderByDescending(x => x.Value).Take(4)
                 .Select(x => x.Key).ToArray();
             string preferenceText = preferred.Length == 0 ? "Noch keine Stilvorlieben gelernt" : "Gelernt: " + string.Join(", ", preferred);
-            return $"Wissensdatenbank: {data.Facts.Count} Fakten · Erfahrungen: {data.Experiences.Count} · Lernbilder: {data.ImageSamples.Count} · {preferenceText}";
+            return $"Wissensdatenbank: {data.Facts.Count} Fakten · Lernbilder: {data.ImageSamples.Count} · Erfahrungen: {data.Experiences.Count} · {preferenceText}";
         }
     }
 
@@ -125,15 +119,15 @@ internal sealed class DreamixKnowledgeData
     public List<DreamixImageSample> ImageSamples { get; set; } = new();
     public Dictionary<string, int> PreferenceWeights { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
-internal sealed class DreamixFact { public string Topic { get; set; } = ""; public string Text { get; set; } = ""; public DateTime AddedUtc { get; set; } }
 internal sealed class DreamixImageSample { public string FileName { get; set; } = ""; public string ImagePath { get; set; } = ""; public string Features { get; set; } = ""; public DateTime AddedUtc { get; set; } }
+internal sealed class DreamixFact { public string Topic { get; set; } = ""; public string Text { get; set; } = ""; public DateTime AddedUtc { get; set; } }
 internal sealed class DreamixExperience { public string Prompt { get; set; } = ""; public string Style { get; set; } = ""; public string Features { get; set; } = ""; public int Rating { get; set; } public DateTime CreatedUtc { get; set; } }
 
 internal sealed class DreamixResearchService
 {
     private static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
-    public async Task<IReadOnlyList<string>> ResearchAsync(string prompt)
+    public async Task<IReadOnlyList<string>> ResearchAsync(string prompt, Action<string>? onSearch = null, Action<string>? onSelected = null)
     {
         string[] words = Regex.Matches(prompt.ToLowerInvariant(), @"[a-zäöüß]{4,}")
             .Select(m => m.Value).Where(x => !StopWords.Contains(x)).Distinct().Take(3).ToArray();
@@ -141,6 +135,7 @@ internal sealed class DreamixResearchService
         var facts = new List<string>();
         foreach (string word in words)
         {
+            onSearch?.Invoke($"Suche in Wikipedia nach: {word}");
             try
             {
                 string url = "https://de.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + Uri.EscapeDataString(word) + "&format=json&utf8=1&srlimit=2";
@@ -156,7 +151,11 @@ internal sealed class DreamixResearchService
                     string snippet = result.TryGetProperty("snippet", out var s) ? Regex.Replace(s.GetString() ?? "", "<.*?>", " ") : "";
                     snippet = System.Net.WebUtility.HtmlDecode(snippet).Trim();
                     if (title.Length > 0 && snippet.Length > 15)
-                        facts.Add($"{title}: {snippet}");
+                    {
+                        string selected = $"{title}: {snippet}";
+                        facts.Add(selected);
+                        onSelected?.Invoke(selected);
+                    }
                 }
             }
             catch { /* Research is optional; generation remains available offline. */ }
