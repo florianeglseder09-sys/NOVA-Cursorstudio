@@ -16,6 +16,9 @@ using WpfColor = System.Windows.Media.Color;
 using WpfButton = System.Windows.Controls.Button;
 using WpfImage = System.Windows.Controls.Image;
 using WpfBrushes = System.Windows.Media.Brushes;
+using WpfRectangle = System.Windows.Shapes.Rectangle;
+using WpfTextBox = System.Windows.Controls.TextBox;
+using WpfSaveFileDialog = Microsoft.Win32.SaveFileDialog;
 using WpfPath = System.IO.Path;
 
 namespace NOVACursors;
@@ -373,7 +376,7 @@ public partial class MainWindow
         if (EditorCursorBox?.SelectedItem is CursorDesign design)
             EditCursorInEditor(design);
         else
-            WpfMessageBox.Show("Wähle zuerst einen Cursor in der Dropdownliste aus.", "NOVA CURSORS");
+            WpfWpfMessageBox.Show("Wähle zuerst einen Cursor in der Dropdownliste aus.", "NOVA CURSORS");
     }
 
     private void EditorCursorBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -387,7 +390,7 @@ public partial class MainWindow
     {
         if (design.IsWindowsDefault || !File.Exists(design.ImagePath))
         {
-            WpfMessageBox.Show("Dieser Cursor kann nicht im Editor geöffnet werden.", "NOVA CURSORS");
+            WpfWpfMessageBox.Show("Dieser Cursor kann nicht im Editor geöffnet werden.", "NOVA CURSORS");
             return;
         }
 
@@ -779,7 +782,7 @@ public partial class MainWindow
                 Width = markerSize,
                 Height = markerSize,
                 Fill = new SolidColorBrush(GetEditorStrokeColor()),
-                Stroke = WpfBrushes.White,
+                Stroke = WpfWpfBrushes.White,
                 StrokeThickness = 1,
                 IsHitTestVisible = false
             };
@@ -1009,7 +1012,7 @@ public partial class MainWindow
         {
             var handle = new System.Windows.Shapes.Rectangle
             {
-                Width = 7, Height = 7, Fill = WpfBrushes.White,
+                Width = 7, Height = 7, Fill = WpfWpfBrushes.White,
                 Stroke = new SolidColorBrush(WpfColor.FromRgb(168, 85, 247)),
                 StrokeThickness = 1, IsHitTestVisible = false
             };
@@ -1754,7 +1757,7 @@ public partial class MainWindow
             CustomCanvasSizeBox.Text,
             out int size))
         {
-            WpfMessageBox.Show(
+            WpfWpfMessageBox.Show(
                 "Bitte gib eine gültige Zahl ein.",
                 "NOVA CURSORS");
 
@@ -1879,7 +1882,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            WpfMessageBox.Show(
+            WpfWpfMessageBox.Show(
                 "Das Bild konnte nicht importiert werden:\n" + ex.Message,
                 "NOVA CURSORS",
                 MessageBoxButton.OK,
@@ -1895,7 +1898,7 @@ public partial class MainWindow
         object sender,
         RoutedEventArgs e)
     {
-        MessageBoxResult result = WpfMessageBox.Show(
+        MessageBoxResult result = WpfWpfMessageBox.Show(
             "Möchtest du wirklich die gesamte Zeichenfläche löschen?",
             "Zeichenfläche löschen",
             MessageBoxButton.YesNo,
@@ -1959,7 +1962,7 @@ public partial class MainWindow
         }
         catch
         {
-            WpfMessageBox.Show(
+            WpfWpfMessageBox.Show(
                 "Diese Farbe konnte nicht geladen werden.",
                 "NOVA CURSORS");
         }
@@ -1973,7 +1976,7 @@ public partial class MainWindow
             !byte.TryParse(GreenBox.Text, out byte green) ||
             !byte.TryParse(BlueBox.Text, out byte blue))
         {
-            WpfMessageBox.Show(
+            WpfWpfMessageBox.Show(
                 "Bitte gib für Rot, Grün und Blau jeweils einen Wert von 0 bis 255 ein.",
                 "NOVA CURSORS");
 
@@ -2006,7 +2009,7 @@ public partial class MainWindow
         if (!int.TryParse(CursorReferenceSizeBox.Text, out int cursorSize) ||
             cursorSize < 32 || cursorSize > 256)
         {
-            WpfMessageBox.Show(
+            WpfWpfMessageBox.Show(
                 "Bitte gib eine Cursorgröße zwischen 32 und 256 Pixeln ein.",
                 "NOVA CURSORS");
             return;
@@ -2062,7 +2065,7 @@ public partial class MainWindow
             int height = Math.Clamp((int)Math.Round(DrawingCanvas.Height), MinimumCanvasSize, MaximumCanvasSize);
             if (!int.TryParse(CursorReferenceSizeBox.Text, out int outputSize) || outputSize < 32 || outputSize > 256)
             {
-                WpfMessageBox.Show("Bitte gib eine Cursorgröße zwischen 32 und 256 Pixeln ein.", "NOVA CURSORS");
+                WpfWpfMessageBox.Show("Bitte gib eine Cursorgröße zwischen 32 und 256 Pixeln ein.", "NOVA CURSORS");
                 return;
             }
 
@@ -2119,23 +2122,32 @@ public partial class MainWindow
             RefreshEditorCursorBox(design.Id);
             Choose(design);
             ShowSelection_Click(sender, e);
-            WpfMessageBox.Show("Cursor wurde gespeichert.", "NOVA CURSORS");
+            WpfWpfMessageBox.Show("Cursor wurde gespeichert.", "NOVA CURSORS");
         }
         catch (Exception ex)
         {
-            WpfMessageBox.Show("Das Design konnte nicht gespeichert werden:\n" + ex.Message, "NOVA CURSORS", MessageBoxButton.OK, MessageBoxImage.Error);
+            WpfWpfMessageBox.Show("Das Design konnte nicht gespeichert werden:\n" + ex.Message, "NOVA CURSORS", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
     private Polyline? mirrorStroke;
 
-    private void ApplyBrushStyle(Polyline stroke)
+    private void ApplyBrushStyle(Shape stroke)
     {
         string type = (BrushTypeCombo?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Round";
         double hardness = Math.Clamp(BrushHardnessSlider?.Value ?? 100, 0, 100);
-        stroke.StrokeStartLineCap = type == "Square" ? PenLineCap.Square : PenLineCap.Round;
-        stroke.StrokeEndLineCap = stroke.StrokeStartLineCap;
-        stroke.StrokeLineJoin = type == "Square" ? PenLineJoin.Bevel : PenLineJoin.Round;
+        PenLineCap cap = type == "Square" ? PenLineCap.Square : PenLineCap.Round;
+        if (stroke is Polyline polyline)
+        {
+            polyline.StrokeStartLineCap = cap;
+            polyline.StrokeEndLineCap = cap;
+            polyline.StrokeLineJoin = type == "Square" ? PenLineJoin.Bevel : PenLineJoin.Round;
+        }
+        else if (stroke is System.Windows.Shapes.Line line)
+        {
+            line.StrokeStartLineCap = cap;
+            line.StrokeEndLineCap = cap;
+        }
         if (type == "Pencil")
         {
             stroke.StrokeThickness = Math.Max(1, stroke.StrokeThickness * 0.65);
@@ -2196,7 +2208,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Die Farbe konnte nicht übernommen werden: {ex.Message}",
+            WpfMessageBox.Show($"Die Farbe konnte nicht übernommen werden: {ex.Message}",
                 "NOVA Cursorstudio", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -2214,13 +2226,13 @@ public partial class MainWindow
         if (PaletteGrid == null) return;
         string hex = currentColor.ToString();
         foreach (var child in PaletteGrid.Children)
-            if (child is Button existing && string.Equals(existing.Tag?.ToString(), hex, StringComparison.OrdinalIgnoreCase))
+            if (child is WpfButton existing && string.Equals(existing.Tag?.ToString(), hex, StringComparison.OrdinalIgnoreCase))
                 return;
-        var button = new Button
+        var button = new WpfButton
         {
             Content = " ", Tag = hex,
             Background = new SolidColorBrush(currentColor),
-            BorderBrush = Brushes.White, BorderThickness = new Thickness(1),
+            BorderBrush = WpfBrushes.White, BorderThickness = new Thickness(1),
             Margin = new Thickness(2), Height = 25,
             ToolTip = $"Gespeicherte Farbe {hex}"
         };
@@ -2240,7 +2252,7 @@ public partial class MainWindow
         };
         gradient.GradientStops.Add(new GradientStop(GetEditorStrokeColor(), 0));
         gradient.GradientStops.Add(new GradientStop(WpfColor.FromArgb(0, currentColor.R, currentColor.G, currentColor.B), 1));
-        var rectangle = new Rectangle
+        var rectangle = new WpfRectangle
         {
             Width = DrawingCanvas.Width, Height = DrawingCanvas.Height,
             Fill = gradient, IsHitTestVisible = false
@@ -2257,7 +2269,7 @@ public partial class MainWindow
             int height = Math.Clamp((int)Math.Round(DrawingCanvas.Height), 1, MaximumCanvasSize);
             var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
             bitmap.Render(DrawingCanvas);
-            var dialog = new SaveFileDialog
+            var dialog = new WpfSaveFileDialog
             {
                 Title = "Cursor-Design als PNG exportieren",
                 Filter = "PNG-Bild (*.png)|*.png",
@@ -2274,7 +2286,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Der PNG-Export ist fehlgeschlagen: {ex.Message}",
+            WpfMessageBox.Show($"Der PNG-Export ist fehlgeschlagen: {ex.Message}",
                 "NOVA Cursorstudio", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -2304,11 +2316,11 @@ public partial class MainWindow
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Owner = this, ResizeMode = ResizeMode.NoResize,
             Background = new SolidColorBrush(WpfColor.FromRgb(23, 16, 39)),
-            Foreground = Brushes.White
+            Foreground = WpfBrushes.White
         };
         var panel = new StackPanel { Margin = new Thickness(14) };
-        var input = new TextBox { Text = editorLayers[activeLayerIndex].Name, Margin = new Thickness(0, 0, 0, 10), Padding = new Thickness(6) };
-        var ok = new Button { Content = "Übernehmen", IsDefault = true, Padding = new Thickness(8) };
+        var input = new WpfTextBox { Text = editorLayers[activeLayerIndex].Name, Margin = new Thickness(0, 0, 0, 10), Padding = new Thickness(6) };
+        var ok = new WpfButton { Content = "Übernehmen", IsDefault = true, Padding = new Thickness(8) };
         ok.Click += (_, _) => { if (!string.IsNullOrWhiteSpace(input.Text)) { editorLayers[activeLayerIndex].Name = input.Text.Trim(); UpdateLayerDisplay(); dialog.DialogResult = true; dialog.Close(); } };
         panel.Children.Add(input); panel.Children.Add(ok); dialog.Content = panel;
         dialog.ShowDialog();
@@ -2326,7 +2338,7 @@ public partial class MainWindow
         source.Surface.Visibility = Visibility.Visible;
         bitmap.Render(source.Surface);
         source.Surface.Visibility = oldVisibility;
-        var image = new Image { Source = bitmap, Width = DrawingCanvas.Width, Height = DrawingCanvas.Height, Stretch = Stretch.Fill, IsHitTestVisible = false };
+        var image = new WpfImage { Source = bitmap, Width = DrawingCanvas.Width, Height = DrawingCanvas.Height, Stretch = Stretch.Fill, IsHitTestVisible = false };
         AddLayerSurface(source.Name + " Kopie");
         activeLayerIndex = editorLayers.Count - 1;
         ActiveLayer.Children.Add(image);
