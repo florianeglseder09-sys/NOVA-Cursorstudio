@@ -22,6 +22,7 @@ public partial class MainWindow
     private DreamixKnowledgeStore? dreamixKnowledge;
     private readonly DreamixResearchService dreamixResearch = new();
     private readonly DreamixDrawingEngine dreamixDrawing = new();
+    private readonly DreamixLocalAiEngine dreamixLocalAi = new();
     private readonly DreamixInternetImageService dreamixInternetImages = new();
     private string dreamixLastPrompt = "";
     private string dreamixLastStyle = "";
@@ -68,7 +69,6 @@ public partial class MainWindow
 
         try
         {
-            // Research is optional and never blocks local creation when the network is unavailable.
             DreamixResearchLogList.Items.Clear();
             var facts = await dreamixResearch.ResearchAsync(description, message =>
             {
@@ -81,8 +81,8 @@ public partial class MainWindow
             });
             Knowledge.AddResearch(description, facts);
             DreamixStatusText.Text = facts.Count > 0
-                ? $"{facts.Count} passende Recherchehinweise gefunden. Dreamix zeichnet das erkannte Motiv lokal …"
-                : "Keine passenden Online-Quellen erreichbar. Dreamix erstellt den Entwurf mit lokalen Motivregeln …";
+                ? $"{facts.Count} passende Recherchehinweise gefunden. Dreamix denkt über den Prompt nach und generiert das Bild …"
+                : "Keine passenden Online-Quellen erreichbar. Dreamix denkt lokal über den Prompt nach und erstellt das Bild …";
 
             string researchContext = string.Join(" ", facts);
             dreamixLastFeatures = dreamixDrawing.DetectFeatures(description, style, researchContext);
@@ -92,7 +92,31 @@ public partial class MainWindow
             Directory.CreateDirectory(outputFolder);
             dreamixGeneratedPng = Path.Combine(outputFolder, "Dreamix-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png");
 
-            await Task.Run(() => dreamixDrawing.CreatePng(description, style, dreamixGeneratedPng, Knowledge, researchContext));
+            DreamixAiThoughtResult aiResult = await dreamixLocalAi.ThinkAndGenerateAsync(
+                description,
+                style,
+                dreamixGeneratedPng,
+                Knowledge,
+                researchContext,
+                message =>
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        DreamixResearchLogList.Items.Add(DateTime.Now.ToString("HH:mm:ss") + "  " + message);
+                        if (DreamixResearchLogList.Items.Count > 80) DreamixResearchLogList.Items.RemoveAt(0);
+                        DreamixResearchLogList.ScrollIntoView(DreamixResearchLogList.Items[DreamixResearchLogList.Items.Count - 1]);
+                    });
+                });
+
+            Dispatcher.Invoke(() =>
+            {
+                if (!string.IsNullOrWhiteSpace(aiResult.ThoughtProcess))
+                    DreamixResearchLogList.Items.Add(DateTime.Now.ToString("HH:mm:ss") + "  [Prompt-Überlegung] " + aiResult.ThoughtProcess);
+                if (!string.IsNullOrWhiteSpace(aiResult.PositivePrompt))
+                    DreamixResearchLogList.Items.Add(DateTime.Now.ToString("HH:mm:ss") + "  [Detail-Prompt] " + aiResult.PositivePrompt);
+                if (DreamixResearchLogList.Items.Count > 0)
+                    DreamixResearchLogList.ScrollIntoView(DreamixResearchLogList.Items[DreamixResearchLogList.Items.Count - 1]);
+            });
 
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
@@ -106,11 +130,12 @@ public partial class MainWindow
             DreamixEmptyPreviewText.Visibility = Visibility.Collapsed;
             DreamixSaveButton.IsEnabled = true;
             DreamixAddButton.IsEnabled = true;
-            // Every creation is remembered; explicit feedback later adjusts the learned weights.
             Knowledge.AddExperience(description, style, dreamixLastFeatures, 3);
             DreamixGoodButton.IsEnabled = true;
             DreamixBadButton.IsEnabled = true;
-            DreamixStatusText.Text = "Fertig! Dreamix hat den Cursor lokal gezeichnet. Bewerte das Ergebnis, damit sie ihre Designregeln verbessert.";
+            DreamixStatusText.Text = aiResult.UsedNeuralRenderer
+                ? "Fertig! Dreamix hat über den Prompt nachgedacht und ein detailreiches KI-Bild erstellt."
+                : "Fertig! Dreamix hat den Cursor lokal gezeichnet (Fallback-Modus – lokale Bild-KI nicht aktiv).";
             DreamixLearningText.Text = Knowledge.BuildLearningSummary();
         }
         catch (Exception ex)
@@ -231,7 +256,7 @@ public partial class MainWindow
                     Knowledge.AddImageSample(Path.GetFileName(source), destination, features);
                     imported++;
                 }
-                catch { /* Skip a damaged or unreadable image and continue with the remaining selection. */ }
+                catch { }
             }
             RefreshDreamixTrainingImagesList();
             DreamixLearningText.Text = Knowledge.BuildLearningSummary();
