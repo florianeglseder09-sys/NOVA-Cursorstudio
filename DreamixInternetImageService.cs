@@ -13,9 +13,11 @@ using System.Windows.Media.Imaging;
 namespace NOVACursors;
 
 /// <summary>
-/// Searches multiple Google Images result pages, scores accessible candidates, and prepares the best technical match for local cursor use. Google does not provide a free public image-download API;
-/// parsing its results page is best-effort and may stop working if Google changes it.
-/// Image rights are not verified by Google Images.
+/// Searches Google Images and downloads an accessible image result for local
+/// cursor preparation for private local use. No license filter is applied.
+/// Google does not provide a free public image-download API; parsing its results
+/// page is best-effort and may stop working if Google changes it. This does not
+/// grant redistribution or publication rights for downloaded images.
 /// </summary>
 internal sealed class DreamixInternetImageService
 {
@@ -36,129 +38,152 @@ internal sealed class DreamixInternetImageService
         string query = CleanQuery(prompt);
         if (query.Length < 2) throw new InvalidOperationException("Bitte gib ein konkretes Motiv für die Bildersuche ein.");
 
-        const int targetResults = 10000;
-        const int pageSize = 10000;
-        const int maxPages = 10000;
-        var candidates = new List<string>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        string baseUrl = "https://www.google.com/search?tbm=isch&hl=de&num=100&q=" + Uri.EscapeDataString(query);
+        report?.Invoke($"Google Bilder: Suche bis zu 1.000 Bildtreffer zu „{query}“ …");
 
-        report?.Invoke($"Google Bilder: Suche bis zu {targetResults:N0} Treffer in mehreren Suchseiten …");
-        for (int page = 0; page < maxPages && candidates.Count < targetResults; page++)
+        // Google has no supported free image-search API. We therefore read the
+        // publicly accessible image-results HTML in pages of 20 results.
+        // This is best-effort: Google may throttle, block, or change the markup.
+        var candidates = new List<string>();
+        const int maxSearchPages = 50; // nominally up to 1,000 results (20 per page)
+        for (int page = 0; page < maxSearchPages && candidates.Count < 1000; page++)
         {
-            string pageUrl = baseUrl + "&ijn=" + page + "&start=" + (page * pageSize);
+            string searchUrl = "https://www.google.com/search?tbm=isch&hl=de&ijn=" + page
+                + "&start=" + (page * 20) + "&q=" + Uri.EscapeDataString(query);
             string html;
-            try { html = await Http.GetStringAsync(pageUrl); }
-            catch (HttpRequestException ex)
+            try
             {
-                report?.Invoke($"Google hat die Suche nach {candidates.Count:N0} Bildadressen begrenzt oder abgebrochen.");
-                if (candidates.Count == 0)
-                    throw new InvalidOperationException("Google Bilder konnte nicht erreicht werden oder hat die Suche blockiert.", ex);
+                html = await Http.GetStringAsync(searchUrl);
+            }
+            catch (HttpRequestException) when (page > 0)
+            {
+                report?.Invoke($"Google hat die weitere Suche nach {candidates.Count} Treffern begrenzt. Die bisherigen Treffer werden ausgewertet …");
                 break;
             }
-
-            string decodedHtml = WebUtility.HtmlDecode(html)
-                .Replace("\\u003d", "=").Replace("\\u0026", "&").Replace("\\/", "/");
-
-            foreach (Match match in Regex.Matches(decodedHtml, @"https?://[^""'\\\s<>]+", RegexOptions.IgnoreCase))
+            catch (HttpRequestException ex)
             {
-                string url = match.Value.TrimEnd(',', ';', ')', ']', '}').Replace("&amp;", "&");
-                bool looksLikeImage = Regex.IsMatch(url, @"\.(jpg|jpeg|png|webp|gif)(?:[?#&]|$)", RegexOptions.IgnoreCase);
-                bool googlePreview = url.Contains("gstatic.com", StringComparison.OrdinalIgnoreCase)
-                    || url.Contains("googleusercontent.com", StringComparison.OrdinalIgnoreCase);
-                if ((looksLikeImage || googlePreview) && seen.Add(url)) candidates.Add(url);
+                throw new InvalidOperationException("Google Bilder konnte nicht erreicht werden. Bitte prüfe deine Internetverbindung oder öffne die Bildersuche später erneut.", ex);
             }
 
-            foreach (Match match in Regex.Matches(decodedHtml, @"(?:src|data-src|data-iurl)=""(https?://[^""]+)""", RegexOptions.IgnoreCase))
-            {
-                string url = match.Groups[1].Value.Replace("&amp;", "&");
-                if (seen.Add(url)) candidates.Add(url);
-            }
+            int before = candidates.Count;
+            AddGoogleImageUrls(html, candidates);
+            report?.Invoke($"Google Bilder: Seite {page + 1}/{maxSearchPages} – {candidates.Count} unterschiedliche Bildtreffer gesammelt …");
 
-            report?.Invoke($"Google Bilder: Suchseite {page + 1}/{maxPages} geprüft – {candidates.Count:N0} eindeutige Bildadressen gesammelt.");
-            if (candidates.Count >= targetResults) break;
-            await Task.Delay(180);
+            // Avoid hammering Google. Stop if pagination yields no new candidates.
+            if (page > 0 && candidates.Count == before) break;
+            await Task.Delay(250);
         }
 
         if (candidates.Count == 0)
-            throw new InvalidOperationException("Google Bilder hat keine ladbaren Bildtreffer geliefert. Google kann automatisierte Suchanfragen blockieren.");
+            throw new InvalidOperationException("Google Bilder hat keine direkt ladbaren Bildtreffer geliefert. Öffne die Google-Bildersuche im Browser und versuche es erneut.");
 
-        report?.Invoke($"Bewerte {candidates.Count:N0} Bildadressen und prüfe bis zu 60 Kandidaten auf Bildqualität …");
-        string[] words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        string sourcePath = Path.Combine(outputFolder, "Dreamix-Google-Quelle-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".img");
-        string bestUrl = "";
+        report?.Invoke($"Insgesamt {candidates.Count} Bildadressen gesammelt. Prüfe bis zu 60 ladbare Bilder und wähle das technisch passendste …");
+
+        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+        string sourcePath = Path.Combine(outputFolder, "Dreamix-Google-Quelle-" + stamp + ".img");
+        string selectedImageUrl = "";
         int bestScore = int.MinValue;
         int checkedImages = 0;
+        const int maxDownloadsToCheck = 60;
 
-        foreach (string candidate in candidates.Take(60))
+        foreach (string candidate in candidates.Take(maxDownloadsToCheck))
         {
-            string tempPath = sourcePath + ".tmp";
+            string tempPath = Path.Combine(outputFolder, "Dreamix-Google-Pruefung-" + Guid.NewGuid().ToString("N") + ".img");
             try
             {
                 byte[] bytes = await Http.GetByteArrayAsync(candidate);
                 if (bytes.Length < 1024) continue;
                 await File.WriteAllBytesAsync(tempPath, bytes);
-                if (!TryGetImageQualityScore(tempPath, candidate, words, out int score)) continue;
+                int score = GetImageScore(tempPath);
+                if (score == int.MinValue) continue;
                 checkedImages++;
                 if (score > bestScore)
                 {
                     bestScore = score;
-                    bestUrl = candidate;
+                    selectedImageUrl = candidate;
                     File.Copy(tempPath, sourcePath, true);
                 }
             }
-            catch { /* Skip blocked previews and non-image URLs. */ }
-            finally { if (File.Exists(tempPath)) File.Delete(tempPath); }
+            catch
+            {
+                // A preview may be expired or blocked; continue with the next result.
+            }
+            finally
+            {
+                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
+            }
         }
 
-        if (string.IsNullOrEmpty(bestUrl))
-        {
-            if (File.Exists(sourcePath)) File.Delete(sourcePath);
-            throw new InvalidOperationException($"Von {candidates.Count:N0} gefundenen Bildadressen ließ sich kein geeignetes Bild laden. Google kann Vorschaubilder blockieren.");
-        }
+        if (string.IsNullOrEmpty(selectedImageUrl) || !File.Exists(sourcePath))
+            throw new InvalidOperationException($"Es wurden {candidates.Count} Treffer gefunden, aber kein verwendbares Bild ließ sich laden.");
 
-        report?.Invoke($"{checkedImages} Bilder technisch geprüft. Der am höchsten bewertete Treffer wird lokal vorbereitet …");
+        report?.Invoke($"{candidates.Count} Treffer gesammelt, {checkedImages} Bilder erfolgreich geprüft. Das technisch beste Bild wird lokal verarbeitet …");
+        string searchUrl = "https://www.google.com/search?tbm=isch&hl=de&q=" + Uri.EscapeDataString(query);
+        report?.Invoke("Bild geladen. Hintergrund wird lokal bearbeitet und das Motiv auf 512 × 512 angepasst …");
         string outputPath = Path.Combine(outputFolder, "Dreamix-Google-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png");
         RemoveFlatBackgroundAndFit(sourcePath, outputPath);
         string attributionPath = Path.ChangeExtension(outputPath, ".source.txt");
         await File.WriteAllTextAsync(attributionPath,
             "Bildersuche: Google Bilder" + Environment.NewLine +
             "Suchbegriff: " + query + Environment.NewLine +
-            "Gesammelte Bildadressen: " + candidates.Count + Environment.NewLine +
-            "Technisch geprüfte Bilder: " + checkedImages + Environment.NewLine +
-            "Ausgewählte Bildquelle: " + bestUrl + Environment.NewLine +
-            "Suchseite: " + baseUrl + Environment.NewLine +
-            "WICHTIG: Google Bilder prüft keine Nutzungsrechte. Vor Veröffentlichung oder Weitergabe müssen Urheber und Lizenz beim ursprünglichen Anbieter geprüft werden." + Environment.NewLine +
+            "Suchseite: " + searchUrl + Environment.NewLine +
+            "Direkte Bildquelle: " + selectedImageUrl + Environment.NewLine +
+             "Nutzungsmodus: Ausschließlich private lokale Nutzung durch den Projektinhaber." + Environment.NewLine +
+            "Lizenzprüfung: Für diesen privaten Workflow wird kein Lizenzfilter angewendet. Das ist keine allgemeine Nutzungserlaubnis; keine Veröffentlichung oder Weitergabe." + Environment.NewLine +
             "Hinweis: Der Hintergrund wurde lokal anhand der Randfarben algorithmisch entfernt; Kanten können Nacharbeit benötigen." + Environment.NewLine);
 
-        return new DreamixInternetImageResult(outputPath, "Google Bilder – " + query,
-            "Nicht geprüft – Nutzungsrechte beim Originalanbieter prüfen", bestUrl, attributionPath);
+        return new DreamixInternetImageResult(outputPath, "Google Bilder – " + query, "Privatmodus – Lizenz nicht geprüft", searchUrl, attributionPath);
     }
 
-    private static bool TryGetImageQualityScore(string path, string url, string[] words, out int score)
+    private static void AddGoogleImageUrls(string html, List<string> candidates)
     {
-        score = 0;
+        // Google preview images commonly appear in img src/data-src attributes.
+        foreach (Match match in Regex.Matches(html, "<(?:img)\\b[^>]*(?:src|data-src)=[\\\"'](https?://[^\\\"']+)[\\\"']", RegexOptions.IgnoreCase))
+        {
+            string url = NormalizeGoogleUrl(match.Groups[1].Value);
+            if (IsGooglePreviewUrl(url) && !candidates.Contains(url, StringComparer.OrdinalIgnoreCase))
+                candidates.Add(url);
+        }
+
+        // Some result-page variants encode preview URLs inside JSON payloads.
+        foreach (Match match in Regex.Matches(html, "https?:\\\\?/\\\\?/[^\\\"\\\\\\s<>]+", RegexOptions.IgnoreCase))
+        {
+            string url = NormalizeGoogleUrl(match.Value);
+            if (IsGooglePreviewUrl(url) && !candidates.Contains(url, StringComparer.OrdinalIgnoreCase))
+                candidates.Add(url);
+        }
+    }
+
+    private static string NormalizeGoogleUrl(string value)
+        => WebUtility.HtmlDecode(value).Replace("\\/", "/").Replace("\\\\/", "/").Replace("\\u003d", "=").Replace("\\u0026", "&").TrimEnd(',', ')', ']');
+
+    private static bool IsGooglePreviewUrl(string url)
+        => url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            && (url.Contains("gstatic.com", StringComparison.OrdinalIgnoreCase)
+                || url.Contains("googleusercontent.com", StringComparison.OrdinalIgnoreCase));
+
+    private static int GetImageScore(string path)
+    {
         try
         {
             var bitmap = new BitmapImage();
             bitmap.BeginInit();
             bitmap.CacheOption = BitmapCacheOption.OnLoad;
             bitmap.UriSource = new Uri(Path.GetFullPath(path));
-            bitmap.DecodePixelWidth = 1600;
             bitmap.EndInit();
             bitmap.Freeze();
 
-            int width = bitmap.PixelWidth, height = bitmap.PixelHeight;
-            if (width < 96 || height < 96) return false;
-            score = Math.Min(width * height / 10000, 300);
-            double ratio = width / (double)height;
-            score += (int)(Math.Max(0, 1.0 - Math.Abs(1.0 - ratio)) * 100);
-            string searchable = Uri.UnescapeDataString(url).ToLowerInvariant();
-            foreach (string word in words)
-                if (word.Length > 2 && searchable.Contains(word.ToLowerInvariant())) score += 15;
-            return true;
+            int width = bitmap.PixelWidth;
+            int height = bitmap.PixelHeight;
+            if (width < 64 || height < 64) return int.MinValue;
+
+            // Prefer detail/resolution and modestly prefer near-square images.
+            long pixels = (long)width * height;
+            double ratio = (double)Math.Min(width, height) / Math.Max(width, height);
+            int resolutionScore = (int)Math.Min(1_000_000, pixels);
+            int shapeScore = (int)(ratio * 100_000);
+            return resolutionScore + shapeScore;
         }
-        catch { return false; }
+        catch { return int.MinValue; }
     }
 
     private static bool CanDecode(string path)
