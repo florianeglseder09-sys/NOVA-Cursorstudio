@@ -12,6 +12,7 @@ using System.Windows.Media.Imaging;
 using Color = System.Windows.Media.Color;
 using MessageBox = System.Windows.MessageBox;
 using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
+using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 
 namespace NOVACursors;
 
