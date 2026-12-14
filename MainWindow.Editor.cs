@@ -1676,10 +1676,10 @@ public partial class MainWindow
             IsHitTestVisible = false
         };
 
-        // Falls die Ebene ein Basisbild enthält, kommt die Füllung direkt darüber,
-        // aber weiterhin unter den danach gezeichneten Konturen.
-        int insertIndex = ActiveLayer.Children.Count > 0 && ActiveLayer.Children[0] is WpfImage ? 1 : 0;
-        ActiveLayer.Children.Insert(Math.Min(insertIndex, ActiveLayer.Children.Count), fillImage);
+        // Die Füllung muss über dem Basisbild liegen, sonst wird sie vom
+        // darunterliegenden Bild vollständig verdeckt. Transparente Pixel der
+        // Füll-Bitmap lassen vorhandene Konturen und andere Zeichnungen sichtbar.
+        ActiveLayer.Children.Add(fillImage);
     }
 
     // --------------------------------------------------
