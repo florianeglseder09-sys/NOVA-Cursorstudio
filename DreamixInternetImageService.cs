@@ -176,6 +176,69 @@ internal sealed class DreamixInternetImageService
         }
 
         await SendCommand("Page.enable");
+
+        // Google may show a CAPTCHA in the visible browser. Do not try to bypass it:
+        // pause collection and let the user complete the check manually.
+        bool captchaNoticeShown = false;
+        bool challengeCleared = false;
+        for (int attempt = 0; attempt < 150; attempt++)
+        {
+            using JsonDocument check = await SendCommand("Runtime.evaluate", new
+            {
+                expression = @"(() => {
+                    const text = (document.body?.innerText || '').toLowerCase();
+                    const url = location.href.toLowerCase();
+                    const visible = el => {
+                        if (!el) return false;
+                        const r = el.getBoundingClientRect();
+                        const s = getComputedStyle(el);
+                        return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none';
+                    };
+                    const recaptcha = Array.from(document.querySelectorAll('iframe[src*=""recaptcha""], iframe[title*=""reCAPTCHA""]')).some(visible);
+                    return url.includes('/sorry/') ||
+                           !!document.querySelector('form#captcha-form, form[action*=""/sorry/""]') ||
+                           recaptcha ||
+                           text.includes('unusual traffic') ||
+                           text.includes('ungewöhnlichen datenverkehr') ||
+                           text.includes(""i'm not a robot"") ||
+                           text.includes('ich bin kein roboter');
+                })()",
+                returnByValue = true
+            });
+
+            bool challengeVisible = check.RootElement.TryGetProperty("result", out var checkResult)
+                && checkResult.TryGetProperty("result", out var checkRemote)
+                && checkRemote.TryGetProperty("value", out var checkValue)
+                && checkValue.ValueKind == JsonValueKind.True;
+
+            if (!challengeVisible)
+            {
+                if (captchaNoticeShown)
+                {
+                    report?.Invoke("Google-Prüfung abgeschlossen. Dreamix setzt die Bildersuche fort …");
+                    challengeCleared = true;
+                }
+                else if (attempt >= 4)
+                {
+                    challengeCleared = true;
+                }
+                if (challengeCleared) break;
+            }
+            else
+            {
+                if (!captchaNoticeShown)
+                {
+                    report?.Invoke("Google verlangt eine Sicherheitsprüfung. Bitte bestätige im geöffneten Edge-Fenster „Ich bin kein Roboter“. Dreamix wartet anschließend automatisch …");
+                    captchaNoticeShown = true;
+                }
+            }
+
+            await Task.Delay(2000);
+        }
+
+        if (captchaNoticeShown && !challengeCleared)
+            throw new InvalidOperationException("Die Google-Sicherheitsprüfung wurde nicht innerhalb von 5 Minuten abgeschlossen. Bitte bestätige sie im Edge-Fenster und starte Dreamix erneut.");
+
         string script = @"(async () => {
             const found = new Set();
             for (let i = 0; i < 35; i++) {
