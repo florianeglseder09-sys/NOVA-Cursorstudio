@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using System.Text.Json;
 using System.Net.WebSockets;
 using System.Net.Sockets;
 using System.Diagnostics;
@@ -38,7 +39,7 @@ internal sealed class DreamixInternetImageService
         string searchUrl = "https://www.google.com/search?tbm=isch&hl=de&q=" + Uri.EscapeDataString(query);
         report?.Invoke("Microsoft Edge wird geöffnet. Google Bilder lädt die Suchergebnisse …");
 
-        string edgePath = FindEdge();
+        string? edgePath = FindEdge();
         if (edgePath == null)
             throw new InvalidOperationException("Microsoft Edge wurde nicht gefunden. Bitte installiere/aktualisiere Microsoft Edge und versuche es erneut.");
 
