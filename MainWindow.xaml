@@ -354,9 +354,8 @@
                                      Text="Ein moderner, magischer Mauszeiger in Form eines leuchtenden violetten Kristalls, klare Silhouette, gut erkennbare Spitze."/>
                             <Border Background="#211632" BorderBrush="#65418A" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,14,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="LOKALER OFFLINE-MODUS · KEINE KOSTEN" Foreground="#D8B4FE" FontSize="11" FontWeight="Bold"/>
-                                    <TextBlock Text="Dreamix zeichnet standardmäßig mit der integrierten Vektor-Engine. Lernwissen, Bilder und Bewertungen bleiben auf deinem PC. Es wird keine kostenpflichtige Bild-API aufgerufen." Foreground="#BCA9CE" FontSize="10" TextWrapping="Wrap" Margin="0,5,0,0"/>
-                                    <CheckBox x:Name="DreamixOnlineResearchCheckBox" Content="Optionale Online-Recherche erlauben (nur Text-/Bildsuche, keine Bildgenerierung)" IsChecked="False" Foreground="#E9D5FF" FontSize="10" Margin="0,9,0,0"/>
+                                    <TextBlock Text="EIGENE LERN-ENGINE · OHNE BILDKI-API" Foreground="#D8B4FE" FontSize="11" FontWeight="Bold"/>
+                                    <TextBlock Text="Dreamix recherchiert optional in Wikipedia, zeichnet den Cursor lokal und speichert Wissen sowie Bewertungen auf deinem PC. Keine API-Schlüssel und keine Bildgenerierungsgebühren." Foreground="#BCA9CE" FontSize="10" TextWrapping="Wrap" Margin="0,5,0,0"/>
                                 </StackPanel>
                             </Border>
                             <TextBlock Text="STIL" Foreground="#C084FC"
@@ -373,6 +372,11 @@
                             <Button x:Name="DreamixGenerateButton" Content="✧  CURSOR MIT DREAMIX ERSTELLEN"
                                     Click="DreamixGenerate_Click" Background="#7136A8"
                                     BorderBrush="#D8B4FE" Padding="12,11" Margin="0,18,0,0"/>
+                            <Button x:Name="DreamixInternetImageButton" Content="◎  INTERNETBILD SUCHEN, FREISTELLEN &amp; ANPASSEN"
+                                    Click="DreamixUseInternetImage_Click" Background="#302044"
+                                    BorderBrush="#A78BFA" Foreground="#F3E8FF"
+                                    Padding="12,10" Margin="0,8,0,0"
+                                    ToolTip="Sucht nach frei lizenzierten Wikimedia-Commons-Bildern und entfernt einfache einfarbige Hintergründe lokal."/>
                             <TextBlock x:Name="DreamixStatusText"
                                        Text="Gib eine Beschreibung ein und starte die Generierung."
                                        Foreground="#BCA9CE" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/>
@@ -404,7 +408,7 @@
                                 Padding="18">
                             <Grid>
                                 <TextBlock x:Name="DreamixEmptyPreviewText"
-                                           Text="Dein Dreamix-Entwurf erscheint hier"
+                                           Text="Dein KI-Cursor erscheint hier"
                                            Foreground="#9D8BAF" FontSize="13"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 <Image x:Name="DreamixPreviewImage" Stretch="Uniform"
