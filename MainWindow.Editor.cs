@@ -2160,10 +2160,10 @@ public partial class MainWindow
         }
     }
 
-    private Color GetEditorStrokeColor()
+    private WpfColor GetEditorStrokeColor()
     {
         double opacity = Math.Clamp(BrushOpacitySlider?.Value ?? 100, 5, 100) / 100.0;
-        return Color.FromArgb((byte)Math.Round(currentColor.A * opacity),
+        return WpfColor.FromArgb((byte)Math.Round(currentColor.A * opacity),
             currentColor.R, currentColor.G, currentColor.B);
     }
 
@@ -2187,7 +2187,7 @@ public partial class MainWindow
             bitmap.CopyPixels(new Int32Rect(x, y, 1, 1), pixel, 4, 0);
             byte a = pixel[3];
             if (a == 0) return;
-            currentColor = Color.FromArgb(a,
+            currentColor = WpfColor.FromArgb(a,
                 (byte)Math.Clamp(pixel[2] * 255 / a, 0, 255),
                 (byte)Math.Clamp(pixel[1] * 255 / a, 0, 255),
                 (byte)Math.Clamp(pixel[0] * 255 / a, 0, 255));
@@ -2239,7 +2239,7 @@ public partial class MainWindow
             MappingMode = BrushMappingMode.RelativeToBoundingBox
         };
         gradient.GradientStops.Add(new GradientStop(GetEditorStrokeColor(), 0));
-        gradient.GradientStops.Add(new GradientStop(Color.FromArgb(0, currentColor.R, currentColor.G, currentColor.B), 1));
+        gradient.GradientStops.Add(new GradientStop(WpfColor.FromArgb(0, currentColor.R, currentColor.G, currentColor.B), 1));
         var rectangle = new Rectangle
         {
             Width = DrawingCanvas.Width, Height = DrawingCanvas.Height,
@@ -2303,7 +2303,7 @@ public partial class MainWindow
             Title = "Ebene umbenennen", Width = 330, Height = 145,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Owner = this, ResizeMode = ResizeMode.NoResize,
-            Background = new SolidColorBrush(Color.FromRgb(23, 16, 39)),
+            Background = new SolidColorBrush(WpfColor.FromRgb(23, 16, 39)),
             Foreground = Brushes.White
         };
         var panel = new StackPanel { Margin = new Thickness(14) };
