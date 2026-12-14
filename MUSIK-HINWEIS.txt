@@ -1,0 +1,20 @@
+NOVA CURSORS – SOUND-STEUERUNG
+
+Die Sound-Steuerung enthält sieben vorbereitete Playlist-Einträge:
+- It's Just a Burning Memory – The Caretaker
+- Snowfall – Øneheart & reidenshi
+- Resonance – HOME
+- A Walk – Tycho
+- Near Light – Ólafur Arnalds
+- Weightless – Marconi Union
+- The Girl I Haven't Met – kudasai
+
+Aus urheberrechtlichen Gründen werden keine Musikaufnahmen mitgeliefert.
+Beim ersten Öffnen der Sound-Steuerung einen Titel auswählen und über
+„Audiodatei für Song auswählen“ die passende lokale Audiodatei zuweisen.
+Weitere eigene MP3-, WAV- oder WMA-Dateien können über „Weitere Songs importieren“
+hinzugefügt werden. Die Playlist wird lokal unter %LOCALAPPDATA%\NOVA CURSORS gespeichert.
+
+Die Wiedergabe läuft als normale Windows-Audiowiedergabe weiter, während Roblox
+im Vordergrund ist. Optional kann „Beim Start von Roblox automatisch abspielen“
+aktiviert werden. Die Erkennung verwendet den Prozess RobloxPlayerBeta.

@@ -1,1 +1,1 @@
-# NOVA-Cursorstudio
+# NOVA-Cursorstudios
