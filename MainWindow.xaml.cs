@@ -1778,4 +1778,10 @@ public partial class MainWindow : Window
         BackgroundColorPreview.Background = new SolidColorBrush(softwareBackgroundColor);
         RefreshLightPointControls();
     }
+
+    private void OpenNOVADashboard_Click(object sender, RoutedEventArgs e)
+    {
+        var dashboard = new NOVADashboardWindow { Owner = this };
+        dashboard.ShowDialog();
+    }
 }
