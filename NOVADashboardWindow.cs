@@ -4,6 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using WpfButton = System.Windows.Controls.Button;
+using WpfListBox = System.Windows.Controls.ListBox;
+using WpfImage = System.Windows.Controls.Image;
+using WpfTextBox = System.Windows.Controls.TextBox;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -13,11 +17,11 @@ public sealed class NOVADashboardWindow : Window
 {
     private readonly string dataRoot = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NOVA CURSORS");
-    private readonly ListBox projectList = new();
-    private readonly ListBox cursorList = new();
+    private readonly WpfListBox projectList = new();
+    private readonly WpfListBox cursorList = new();
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly Image preview = new() { Width = 96, Height = 96, Stretch = Stretch.Uniform };
-    private readonly TextBox projectName = new() { Width = 220, Text = "Neues Projekt" };
+    private readonly WpfImage preview = new() { Width = 96, Height = 96, Stretch = Stretch.Uniform };
+    private readonly WpfTextBox projectName = new() { Width = 220, Text = "Neues Projekt" };
 
     public NOVADashboardWindow()
     {
@@ -119,9 +123,9 @@ public sealed class NOVADashboardWindow : Window
             panel.Children.Add(new TextBlock { Text="• "+item, TextWrapping=TextWrapping.Wrap, Margin=new Thickness(0,10,0,0) });
         return Tab("Hilfe", new ScrollViewer { Content=panel });
     }
-    private Button Btn(string label, Action action)
+    private WpfButton Btn(string label, Action action)
     {
-        var b = new Button { Content=label, Margin=new Thickness(4), Padding=new Thickness(12,8,12,8), Background=new SolidColorBrush(Color.FromRgb(66,38,96)), Foreground=Brushes.White };
+        var b = new WpfButton { Content=label, Margin=new Thickness(4), Padding=new Thickness(12,8,12,8), Background=new SolidColorBrush(Color.FromRgb(66,38,96)), Foreground=Brushes.White };
         b.Click += (_,_) => action(); return b;
     }
     private string ProjectsPath => Path.Combine(dataRoot,"Projects");
