@@ -1,4 +1,8 @@
 using System;
+using System.Text;
+using System.Net.WebSockets;
+using System.Net.Sockets;
+using System.Diagnostics;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -21,145 +25,210 @@ namespace NOVACursors;
 /// </summary>
 internal sealed class DreamixInternetImageService
 {
-    private static readonly HttpClient Http = CreateClient();
 
-    private static HttpClient CreateClient()
-    {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(35) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36");
-        client.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8");
-        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("de-DE,de;q=0.9,en;q=0.8");
-        return client;
-    }
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25) };
 
     public async Task<DreamixInternetImageResult> SearchAndPrepareAsync(string prompt, string outputFolder, Action<string>? report = null)
     {
         Directory.CreateDirectory(outputFolder);
         string query = CleanQuery(prompt);
-        if (query.Length < 2) throw new InvalidOperationException("Bitte gib ein konkretes Motiv für die Bildersuche ein.");
+        if (query.Length < 2)
+            throw new InvalidOperationException("Bitte gib ein konkretes Motiv für die Bildersuche ein.");
 
-        report?.Invoke($"Google Bilder: Suche bis zu 1.000 Bildtreffer zu „{query}“ …");
+        string searchUrl = "https://www.google.com/search?tbm=isch&hl=de&q=" + Uri.EscapeDataString(query);
+        report?.Invoke("Microsoft Edge wird geöffnet. Google Bilder lädt die Suchergebnisse …");
 
-        // Google has no supported free image-search API. We therefore read the
-        // publicly accessible image-results HTML in pages of 20 results.
-        // This is best-effort: Google may throttle, block, or change the markup.
-        var candidates = new List<string>();
-        const int maxSearchPages = 50; // nominally up to 1,000 results (20 per page)
-        for (int page = 0; page < maxSearchPages && candidates.Count < 1000; page++)
+        string edgePath = FindEdge();
+        if (edgePath == null)
+            throw new InvalidOperationException("Microsoft Edge wurde nicht gefunden. Bitte installiere/aktualisiere Microsoft Edge und versuche es erneut.");
+
+        int port = GetFreePort();
+        string profile = Path.Combine(Path.GetTempPath(), "NOVA-Dreamix-Edge-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(profile);
+
+        Process? browser = null;
+        try
         {
-            string searchUrl = "https://www.google.com/search?tbm=isch&hl=de&ijn=" + page
-                + "&start=" + (page * 20) + "&q=" + Uri.EscapeDataString(query);
-            string html;
-            try
+            var psi = new ProcessStartInfo
             {
-                html = await Http.GetStringAsync(searchUrl);
-            }
-            catch (HttpRequestException) when (page > 0)
+                FileName = edgePath,
+                Arguments = $"--remote-debugging-port={port} --user-data-dir=\"{profile}\" --no-first-run --no-default-browser-check \"{searchUrl}\"",
+                UseShellExecute = false
+            };
+            browser = Process.Start(psi) ?? throw new InvalidOperationException("Microsoft Edge konnte nicht gestartet werden.");
+
+            string? wsUrl = null;
+            using var localHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+            for (int i = 0; i < 40 && wsUrl == null; i++)
             {
-                report?.Invoke($"Google hat die weitere Suche nach {candidates.Count} Treffern begrenzt. Die bisherigen Treffer werden ausgewertet …");
-                break;
-            }
-            catch (HttpRequestException ex)
-            {
-                throw new InvalidOperationException("Google Bilder konnte nicht erreicht werden. Bitte prüfe deine Internetverbindung oder öffne die Bildersuche später erneut.", ex);
-            }
-
-            int before = candidates.Count;
-            AddGoogleImageUrls(html, candidates);
-            report?.Invoke($"Google Bilder: Seite {page + 1}/{maxSearchPages} – {candidates.Count} unterschiedliche Bildtreffer gesammelt …");
-
-            // Avoid hammering Google. Stop if pagination yields no new candidates.
-            if (page > 0 && candidates.Count == before) break;
-            await Task.Delay(250);
-        }
-
-        if (candidates.Count == 0)
-            throw new InvalidOperationException("Google Bilder hat keine direkt ladbaren Bildtreffer geliefert. Öffne die Google-Bildersuche im Browser und versuche es erneut.");
-
-        report?.Invoke($"Insgesamt {candidates.Count} Bildadressen gesammelt. Prüfe bis zu 60 ladbare Bilder und wähle das technisch passendste …");
-
-        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
-        string sourcePath = Path.Combine(outputFolder, "Dreamix-Google-Quelle-" + stamp + ".img");
-        string selectedImageUrl = "";
-        int bestScore = int.MinValue;
-        int checkedImages = 0;
-        const int maxDownloadsToCheck = 60;
-
-        foreach (string candidate in candidates.Take(maxDownloadsToCheck))
-        {
-            string tempPath = Path.Combine(outputFolder, "Dreamix-Google-Pruefung-" + Guid.NewGuid().ToString("N") + ".img");
-            try
-            {
-                byte[] bytes = await Http.GetByteArrayAsync(candidate);
-                if (bytes.Length < 1024) continue;
-                await File.WriteAllBytesAsync(tempPath, bytes);
-                int score = GetImageScore(tempPath);
-                if (score == int.MinValue) continue;
-                checkedImages++;
-                if (score > bestScore)
+                try
                 {
-                    bestScore = score;
-                    selectedImageUrl = candidate;
-                    File.Copy(tempPath, sourcePath, true);
+                    string targets = await localHttp.GetStringAsync($"http://127.0.0.1:{port}/json");
+                    using var targetsDoc = System.Text.Json.JsonDocument.Parse(targets);
+                    foreach (var target in targetsDoc.RootElement.EnumerateArray())
+                    {
+                        string type = target.TryGetProperty("type", out var typeNode) ? typeNode.GetString() ?? "" : "";
+                        string targetUrl = target.TryGetProperty("url", out var urlNode) ? urlNode.GetString() ?? "" : "";
+                        if (type == "page" && targetUrl.Contains("google.com/search", StringComparison.OrdinalIgnoreCase))
+                        {
+                            wsUrl = target.GetProperty("webSocketDebuggerUrl").GetString();
+                            break;
+                        }
+                    }
                 }
+                catch { await Task.Delay(500); }
             }
-            catch
+            if (string.IsNullOrWhiteSpace(wsUrl))
+                throw new InvalidOperationException("Edge wurde geöffnet, aber die Browser-Steuerung ist nicht erreichbar. Bitte schließe andere Dreamix-Suchfenster und versuche es erneut.");
+
+            report?.Invoke("Google Bilder wird im Edge-Browser durchsucht. Dreamix sammelt die geladenen Bildtreffer …");
+            List<string> imageUrls = await CollectBrowserImagesAsync(wsUrl, report);
+            if (imageUrls.Count == 0)
+                throw new InvalidOperationException("Google Bilder wurde geöffnet, aber Edge hat keine ladbaren Bildvorschauen geliefert. Prüfe, ob die Ergebnisseite vollständig geladen wurde.");
+
+            report?.Invoke($"{imageUrls.Count} Bildvorschauen aus dem Browser gesammelt. Dreamix prüft bis zu 80 Bilder …");
+            string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            string sourcePath = Path.Combine(outputFolder, "Dreamix-Google-Quelle-" + stamp + ".img");
+            string selectedUrl = "";
+            int bestScore = int.MinValue, checkedImages = 0;
+            foreach (string candidate in imageUrls.Take(80))
             {
-                // A preview may be expired or blocked; continue with the next result.
+                string tempPath = Path.Combine(outputFolder, "Dreamix-Pruefung-" + Guid.NewGuid().ToString("N") + ".img");
+                try
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Get, candidate);
+                    request.Headers.Referrer = new Uri("https://www.google.com/");
+                    using HttpResponseMessage response = await Http.SendAsync(request);
+                    if (!response.IsSuccessStatusCode) continue;
+                    byte[] bytes = await response.Content.ReadAsByteArrayAsync();
+                    if (bytes.Length < 1500) continue;
+                    await File.WriteAllBytesAsync(tempPath, bytes);
+                    int score = GetImageScore(tempPath);
+                    if (score == int.MinValue) continue;
+                    checkedImages++;
+                    if (score > bestScore)
+                    {
+                        bestScore = score;
+                        selectedUrl = candidate;
+                        File.Copy(tempPath, sourcePath, true);
+                    }
+                }
+                catch { }
+                finally { try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { } }
             }
-            finally
-            {
-                try { if (File.Exists(tempPath)) File.Delete(tempPath); } catch { }
-            }
+
+            if (selectedUrl.Length == 0 || !File.Exists(sourcePath))
+                throw new InvalidOperationException($"Dreamix hat {imageUrls.Count} Bildvorschauen gefunden, konnte aber keine davon herunterladen. Google liefert im Browser teils nur geschützte Vorschauen.");
+
+            report?.Invoke($"{imageUrls.Count} Vorschauen gesammelt, {checkedImages} Bilder geprüft. Das technisch beste verfügbare Bild wird vorbereitet …");
+            string outputPath = Path.Combine(outputFolder, "Dreamix-Google-" + stamp + ".png");
+            RemoveFlatBackgroundAndFit(sourcePath, outputPath);
+            string attributionPath = Path.ChangeExtension(outputPath, ".source.txt");
+            await File.WriteAllTextAsync(attributionPath,
+                "Bildersuche: Google Bilder (im Microsoft Edge-Browser geöffnet)" + Environment.NewLine +
+                "Suchbegriff: " + query + Environment.NewLine +
+                "Suchseite: " + searchUrl + Environment.NewLine +
+                "Bildvorschau-URL: " + selectedUrl + Environment.NewLine +
+                "Nutzung: Lokale private Nutzung; Lizenz und Rechteinhaber wurden nicht geprüft." + Environment.NewLine +
+                "Hinweis: Eine private Nutzung ist keine pauschale Nutzungserlaubnis. Nicht veröffentlichen oder weitergeben, wenn die Rechte ungeklärt sind." + Environment.NewLine +
+                "Hintergrundentfernung: einfache lokale Randfarben-Methode, keine KI-Segmentierung." + Environment.NewLine);
+            return new DreamixInternetImageResult(outputPath, "Google Bilder – " + query,
+                "Privatmodus – Lizenz nicht geprüft", searchUrl, attributionPath);
         }
-
-        if (string.IsNullOrEmpty(selectedImageUrl) || !File.Exists(sourcePath))
-            throw new InvalidOperationException($"Es wurden {candidates.Count} Treffer gefunden, aber kein verwendbares Bild ließ sich laden.");
-
-        report?.Invoke($"{candidates.Count} Treffer gesammelt, {checkedImages} Bilder erfolgreich geprüft. Das technisch beste Bild wird lokal verarbeitet …");
-        string googleSearchPageUrl = "https://www.google.com/search?tbm=isch&hl=de&q=" + Uri.EscapeDataString(query);
-        report?.Invoke("Bild geladen. Hintergrund wird lokal bearbeitet und das Motiv auf 512 × 512 angepasst …");
-        string outputPath = Path.Combine(outputFolder, "Dreamix-Google-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png");
-        RemoveFlatBackgroundAndFit(sourcePath, outputPath);
-        string attributionPath = Path.ChangeExtension(outputPath, ".source.txt");
-        await File.WriteAllTextAsync(attributionPath,
-            "Bildersuche: Google Bilder" + Environment.NewLine +
-            "Suchbegriff: " + query + Environment.NewLine +
-            "Suchseite: " + googleSearchPageUrl + Environment.NewLine +
-            "Direkte Bildquelle: " + selectedImageUrl + Environment.NewLine +
-             "Nutzungsmodus: Ausschließlich private lokale Nutzung durch den Projektinhaber." + Environment.NewLine +
-            "Lizenzprüfung: Für diesen privaten Workflow wird kein Lizenzfilter angewendet. Das ist keine allgemeine Nutzungserlaubnis; keine Veröffentlichung oder Weitergabe." + Environment.NewLine +
-            "Hinweis: Der Hintergrund wurde lokal anhand der Randfarben algorithmisch entfernt; Kanten können Nacharbeit benötigen." + Environment.NewLine);
-
-        return new DreamixInternetImageResult(outputPath, "Google Bilder – " + query, "Privatmodus – Lizenz nicht geprüft", googleSearchPageUrl, attributionPath);
+        finally
+        {
+            // Leave Edge open for the user to inspect the search results.
+            // The temporary profile is intentionally not deleted while Edge is running.
+        }
     }
 
-    private static void AddGoogleImageUrls(string html, List<string> candidates)
+    private static async Task<List<string>> CollectBrowserImagesAsync(string browserWebSocketUrl, Action<string>? report)
     {
-        // Google preview images commonly appear in img src/data-src attributes.
-        foreach (Match match in Regex.Matches(html, "<(?:img)\\b[^>]*(?:src|data-src)=[\\\"'](https?://[^\\\"']+)[\\\"']", RegexOptions.IgnoreCase))
+        using var ws = new ClientWebSocket();
+        await ws.ConnectAsync(new Uri(browserWebSocketUrl), CancellationToken.None);
+        int id = 0;
+
+        async Task<JsonDocument> SendCommand(string method, object? parameters = null)
         {
-            string url = NormalizeGoogleUrl(match.Groups[1].Value);
-            if (IsGooglePreviewUrl(url) && !candidates.Contains(url, StringComparer.OrdinalIgnoreCase))
-                candidates.Add(url);
+            int commandId = ++id;
+            var payload = System.Text.Json.JsonSerializer.Serialize(new { id = commandId, method, @params = parameters ?? new { } });
+            byte[] data = Encoding.UTF8.GetBytes(payload);
+            await ws.SendAsync(new ArraySegment<byte>(data), WebSocketMessageType.Text, true, CancellationToken.None);
+            var buffer = new byte[1024 * 1024];
+            while (true)
+            {
+                using var ms = new MemoryStream();
+                WebSocketReceiveResult result;
+                do
+                {
+                    result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
+                    if (result.MessageType == WebSocketMessageType.Close)
+                        throw new InvalidOperationException("Die Edge-Browserverbindung wurde geschlossen.");
+                    ms.Write(buffer, 0, result.Count);
+                } while (!result.EndOfMessage);
+
+                var doc = JsonDocument.Parse(ms.ToArray());
+                if (doc.RootElement.TryGetProperty("id", out var responseId) && responseId.GetInt32() == commandId)
+                    return doc;
+                doc.Dispose();
+            }
         }
 
-        // Some result-page variants encode preview URLs inside JSON payloads.
-        foreach (Match match in Regex.Matches(html, "https?:\\\\?/\\\\?/[^\\\"\\\\\\s<>]+", RegexOptions.IgnoreCase))
+        await SendCommand("Page.enable");
+        string script = @"(async () => {
+            const found = new Set();
+            for (let i = 0; i < 35; i++) {
+                document.querySelectorAll('img').forEach(img => {
+                    const u = img.currentSrc || img.src || img.getAttribute('data-src') || '';
+                    if (u.startsWith('http') && img.naturalWidth >= 80 && img.naturalHeight >= 80 &&
+                        !u.startsWith('data:') && !u.includes('gstatic.com/images/branding')) found.add(u);
+                });
+                window.scrollBy(0, Math.max(700, window.innerHeight * 0.85));
+                await new Promise(r => setTimeout(r, 650));
+            }
+            document.querySelectorAll('img').forEach(img => {
+                const u = img.currentSrc || img.src || img.getAttribute('data-src') || '';
+                if (u.startsWith('http') && img.naturalWidth >= 80 && img.naturalHeight >= 80) found.add(u);
+            });
+            return Array.from(found);
+        })()";
+        using JsonDocument eval = await SendCommand("Runtime.evaluate", new { expression = script, awaitPromise = true, returnByValue = true });
+        if (!eval.RootElement.TryGetProperty("result", out var resultNode)
+            || !resultNode.TryGetProperty("result", out var remote)
+            || !remote.TryGetProperty("value", out var value)
+            || value.ValueKind != JsonValueKind.Array)
+            return new List<string>();
+
+        var urls = new List<string>();
+        foreach (var item in value.EnumerateArray())
         {
-            string url = NormalizeGoogleUrl(match.Value);
-            if (IsGooglePreviewUrl(url) && !candidates.Contains(url, StringComparer.OrdinalIgnoreCase))
-                candidates.Add(url);
+            string? url = item.GetString();
+            if (Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                && uri.Scheme == Uri.UriSchemeHttps
+                && !urls.Contains(url!, StringComparer.OrdinalIgnoreCase))
+                urls.Add(url!);
         }
+        report?.Invoke($"Browser-Suche abgeschlossen: {urls.Count} sichtbare Bildvorschauen gefunden.");
+        return urls;
     }
 
-    private static string NormalizeGoogleUrl(string value)
-        => WebUtility.HtmlDecode(value).Replace("\\/", "/").Replace("\\\\/", "/").Replace("\\u003d", "=").Replace("\\u0026", "&").TrimEnd(',', ')', ']');
+    private static string? FindEdge()
+    {
+        string[] paths =
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft", "Edge", "Application", "msedge.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft", "Edge", "Application", "msedge.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "Edge", "Application", "msedge.exe")
+        };
+        return paths.FirstOrDefault(File.Exists);
+    }
 
-    private static bool IsGooglePreviewUrl(string url)
-        => url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
-            && (url.Contains("gstatic.com", StringComparison.OrdinalIgnoreCase)
-                || url.Contains("googleusercontent.com", StringComparison.OrdinalIgnoreCase));
+    private static int GetFreePort()
+    {
+        using var listener = new TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        return ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+    }
 
     private static int GetImageScore(string path)
     {
@@ -171,34 +240,13 @@ internal sealed class DreamixInternetImageService
             bitmap.UriSource = new Uri(Path.GetFullPath(path));
             bitmap.EndInit();
             bitmap.Freeze();
-
-            int width = bitmap.PixelWidth;
-            int height = bitmap.PixelHeight;
+            int width = bitmap.PixelWidth, height = bitmap.PixelHeight;
             if (width < 64 || height < 64) return int.MinValue;
-
-            // Prefer detail/resolution and modestly prefer near-square images.
             long pixels = (long)width * height;
-            double ratio = (double)Math.Min(width, height) / Math.Max(width, height);
-            int resolutionScore = (int)Math.Min(1_000_000, pixels);
-            int shapeScore = (int)(ratio * 100_000);
-            return resolutionScore + shapeScore;
+            double square = (double)Math.Min(width, height) / Math.Max(width, height);
+            return (int)Math.Min(1_000_000, pixels) + (int)(square * 100_000);
         }
         catch { return int.MinValue; }
-    }
-
-    private static bool CanDecode(string path)
-    {
-        try
-        {
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.UriSource = new Uri(Path.GetFullPath(path));
-            bitmap.EndInit();
-            bitmap.Freeze();
-            return bitmap.PixelWidth > 0 && bitmap.PixelHeight > 0;
-        }
-        catch { return false; }
     }
 
     private static string CleanQuery(string prompt)
