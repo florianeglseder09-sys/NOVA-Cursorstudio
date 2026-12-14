@@ -21,7 +21,7 @@ internal sealed class DreamixDrawingEngine
     {
         string p = (prompt + " " + researchContext).ToLowerInvariant();
         var features = new List<string> { style.ToLowerInvariant() };
-        foreach (string word in new[] { "drache", "flamme", "kristall", "stern", "herz", "blatt", "schwert", "blitz", "krone", "blume", "planet", "geister", "schädel", "katze", "wolf", "flügel", "neon", "pixel" })
+        foreach (string word in new[] { "evoli", "eevee", "pokemon", "drache", "flamme", "kristall", "stern", "herz", "blatt", "schwert", "blitz", "krone", "blume", "planet", "geister", "schädel", "katze", "wolf", "flügel", "neon", "pixel" })
             if (p.Contains(word)) features.Add(word);
         if (p.Contains("blau")) features.Add("blau");
         if (p.Contains("rot")) features.Add("rot");
@@ -34,7 +34,7 @@ internal sealed class DreamixDrawingEngine
     public void CreatePng(string prompt, string style, string outputPath, DreamixKnowledgeStore knowledge, string researchContext = "")
     {
         const int size = 512;
-        string p = (prompt + " " + researchContext).ToLowerInvariant();
+        string p = NormalizePrompt(prompt + " " + researchContext);
         Color accent = PickAccent(p, style);
         // Imported learning images influence the palette after repeated examples.
         var learnedPalettes = new[]
@@ -50,15 +50,19 @@ internal sealed class DreamixDrawingEngine
         int preference = knowledge.GetPreference(style.ToLowerInvariant());
         if (preference >= 2) accent = Shift(accent, 1.12);
         else if (preference <= -2) accent = Shift(accent, .82);
-        string[] featureNames = { "drache", "flamme", "kristall", "stern", "herz", "blatt", "schwert", "blitz", "krone", "blume", "planet", "geister", "schädel", "katze", "wolf", "flügel", "neon", "pixel" };
+        string[] featureNames = { "evoli", "eevee", "pokemon", "drache", "flamme", "kristall", "stern", "herz", "blatt", "schwert", "blitz", "krone", "blume", "planet", "geister", "schädel", "katze", "wolf", "flügel", "neon", "pixel" };
         int learnedFeatureBias = featureNames.Where(p.Contains).Sum(knowledge.GetPreference);
         bool addLearnedSparkles = learnedFeatureBias >= 2;
         Color dark = Color.FromRgb(20, 13, 34);
         var visual = new DrawingVisual();
         using (DrawingContext dc = visual.RenderOpen())
         {
-            // No generic mouse-pointer silhouette is drawn here.
-            // Dreamix draws only the requested motif on a transparent canvas.
+            // Dreamix draws the requested subject, not a fixed mouse-pointer template.
+            bool eevee = p.Contains("evoli") || p.Contains("eevee");
+            if (eevee)
+            {
+                DrawEevee(dc, accent);
+            }
 
             bool crystal = p.Contains("kristall") || p.Contains("diamant");
             bool flame = p.Contains("flamme") || p.Contains("feuer") || p.Contains("brenn");
@@ -70,23 +74,23 @@ internal sealed class DreamixDrawingEngine
             bool lightning = p.Contains("blitz") || p.Contains("elektr");
             bool flower = p.Contains("blume");
 
-            if (crystal) DrawCrystal(dc, accent);
-            if (flame) DrawFlames(dc, accent);
-            if (dragon) DrawDragon(dc, accent);
-            if (star) DrawStars(dc, accent);
-            if (heart) DrawHeart(dc, accent);
-            if (leaf) DrawLeaf(dc, accent);
-            if (sword) DrawSword(dc, accent);
-            if (lightning) DrawLightning(dc, accent);
-            if (flower) DrawFlower(dc, accent);
+            if (!eevee && crystal) DrawCrystal(dc, accent);
+            if (!eevee && flame) DrawFlames(dc, accent);
+            if (!eevee && dragon) DrawDragon(dc, accent);
+            if (!eevee && star) DrawStars(dc, accent);
+            if (!eevee && heart) DrawHeart(dc, accent);
+            if (!eevee && leaf) DrawLeaf(dc, accent);
+            if (!eevee && sword) DrawSword(dc, accent);
+            if (!eevee && lightning) DrawLightning(dc, accent);
+            if (!eevee && flower) DrawFlower(dc, accent);
 
-            if (!(crystal || flame || dragon || star || heart || leaf || sword || lightning || flower))
+            if (!eevee && !(crystal || flame || dragon || star || heart || leaf || sword || lightning || flower))
                 DrawOrnaments(dc, accent, p);
             if (addLearnedSparkles) DrawStars(dc, Shift(accent, 1.15));
 
-            if (style.Contains("Pixel", StringComparison.OrdinalIgnoreCase))
+            if (!eevee && style.Contains("Pixel", StringComparison.OrdinalIgnoreCase))
                 DrawPixelCorners(dc, accent);
-            else if (style.Contains("Cute", StringComparison.OrdinalIgnoreCase))
+            else if (!eevee && style.Contains("Cute", StringComparison.OrdinalIgnoreCase))
                 DrawCuteDetails(dc, accent);
         }
 
@@ -97,6 +101,66 @@ internal sealed class DreamixDrawingEngine
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
         using var stream = File.Create(outputPath);
         encoder.Save(stream);
+    }
+
+    private static string NormalizePrompt(string value)
+    {
+        string p = value.ToLowerInvariant();
+        return p.Replace("é", "e").Replace("è", "e").Replace("ë", "e");
+    }
+
+    // Stylized, original vector interpretation of Eevee: ears, fox-like body,
+    // cream neck ruff and bushy tail are deliberately drawn as separate shapes.
+    private static void DrawEevee(DrawingContext dc, Color accent)
+    {
+        Color fur = Color.FromRgb(151, 91, 48);
+        Color furLight = Color.FromRgb(190, 126, 72);
+        Color cream = Color.FromRgb(246, 226, 190);
+        Color innerEar = Color.FromRgb(91, 48, 48);
+        var outline = new Pen(new SolidColorBrush(Color.FromRgb(75, 43, 35)), 7);
+
+        // Tail behind the body, with its characteristic pale tip.
+        dc.DrawGeometry(new SolidColorBrush(fur), outline,
+            Geometry.Parse("M 330,300 C 390,275 421,309 421,354 C 420,401 377,430 340,395 C 363,387 374,367 359,350 C 344,333 324,337 310,349 Z"));
+        dc.DrawGeometry(new SolidColorBrush(cream), null,
+            Geometry.Parse("M 393,374 C 414,349 405,322 382,319 C 405,320 423,340 416,365 C 411,383 394,397 374,399 Z"));
+
+        // Ears: tall, pointed, and clearly separated.
+        dc.DrawGeometry(new SolidColorBrush(fur), outline,
+            Geometry.Parse("M 190,190 C 166,135 145,77 155,43 C 190,58 222,105 238,163 Z"));
+        dc.DrawGeometry(new SolidColorBrush(fur), outline,
+            Geometry.Parse("M 270,164 C 284,103 317,58 354,43 C 361,91 343,151 311,194 Z"));
+        dc.DrawGeometry(new SolidColorBrush(innerEar), null,
+            Geometry.Parse("M 185,145 C 174,111 166,82 166,66 C 189,85 207,115 218,151 Z"));
+        dc.DrawGeometry(new SolidColorBrush(innerEar), null,
+            Geometry.Parse("M 294,151 C 308,111 328,82 343,67 C 341,100 328,132 309,160 Z"));
+
+        // Body and head.
+        dc.DrawGeometry(new SolidColorBrush(fur), outline,
+            Geometry.Parse("M 177,292 C 173,246 205,218 251,220 C 302,216 340,253 344,305 L 331,374 C 310,398 204,399 181,369 Z"));
+        dc.DrawGeometry(new SolidColorBrush(furLight), outline,
+            Geometry.Parse("M 178,205 C 174,160 211,130 255,137 C 302,139 326,175 314,221 C 307,254 281,275 245,270 C 205,269 180,245 178,205 Z"));
+
+        // Fluffy cream neck ruff.
+        dc.DrawGeometry(new SolidColorBrush(cream), new Pen(new SolidColorBrush(Color.FromRgb(115, 77, 52)), 5),
+            Geometry.Parse("M 190,255 C 204,239 216,247 226,258 C 239,240 253,243 263,257 C 278,240 294,248 300,265 C 320,261 328,279 318,294 C 329,311 312,328 296,320 C 284,340 266,331 260,319 C 244,337 226,326 225,312 C 205,323 190,307 198,292 C 183,282 181,266 190,255 Z"));
+
+        // Face, eyes, nose and small smile.
+        dc.DrawEllipse(Brushes.White, null, new Point(220,207), 9, 13);
+        dc.DrawEllipse(Brushes.White, null, new Point(278,207), 9, 13);
+        dc.DrawEllipse(Brushes.Black, null, new Point(223,210), 4, 8);
+        dc.DrawEllipse(Brushes.Black, null, new Point(281,210), 4, 8);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(73, 43, 37)), null, new Point(251,228), 5, 4);
+        dc.DrawLine(new Pen(new SolidColorBrush(Color.FromRgb(73, 43, 37)), 3), new Point(251,231), new Point(251,240));
+        dc.DrawLine(new Pen(new SolidColorBrush(Color.FromRgb(73, 43, 37)), 2), new Point(251,240), new Point(241,245));
+        dc.DrawLine(new Pen(new SolidColorBrush(Color.FromRgb(73, 43, 37)), 2), new Point(251,240), new Point(261,245));
+
+        // Four visible paws.
+        foreach (double x in new[] { 202d, 293d })
+        {
+            dc.DrawEllipse(new SolidColorBrush(fur), outline, new Point(x,370), 23, 18);
+            dc.DrawLine(new Pen(new SolidColorBrush(cream), 2), new Point(x,378), new Point(x,386));
+        }
     }
 
     private static Color PickAccent(string p, string style)
