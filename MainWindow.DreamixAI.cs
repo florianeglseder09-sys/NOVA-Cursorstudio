@@ -12,6 +12,7 @@ using System.Windows.Media.Imaging;
 using Color = System.Windows.Media.Color;
 using MessageBox = System.Windows.MessageBox;
 using SaveFileDialog = Microsoft.Win32.SaveFileDialog;
+using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 
 namespace NOVACursors;
 
@@ -67,22 +68,20 @@ public partial class MainWindow
         try
         {
             // Research is optional and never blocks local creation when the network is unavailable.
-            DreamixResearchResultsList.Items.Clear();
-            DreamixResearchStatusText.Text = "Dreamix zerlegt deine Beschreibung in Suchbegriffe …";
-            var facts = await dreamixResearch.ResearchAsync(description,
-                query => Dispatcher.Invoke(() => { DreamixResearchStatusText.Text = query; }),
-                result => Dispatcher.Invoke(() =>
+            DreamixResearchLogList.Items.Clear();
+            var facts = await dreamixResearch.ResearchAsync(description, message =>
+            {
+                Dispatcher.Invoke(() =>
                 {
-                    DreamixResearchResultsList.Items.Add(result);
-                    while (DreamixResearchResultsList.Items.Count > 6) DreamixResearchResultsList.Items.RemoveAt(0);
-                }));
+                    DreamixResearchLogList.Items.Add(DateTime.Now.ToString("HH:mm:ss") + "  " + message);
+                    if (DreamixResearchLogList.Items.Count > 80) DreamixResearchLogList.Items.RemoveAt(0);
+                    DreamixResearchLogList.ScrollIntoView(DreamixResearchLogList.Items[DreamixResearchLogList.Items.Count - 1]);
+                });
+            });
             Knowledge.AddResearch(description, facts);
             DreamixStatusText.Text = facts.Count > 0
-                ? $"{facts.Count} Recherchehinweise gefunden. Dreamix entwickelt jetzt den Entwurf lokal …"
-                : "Keine Online-Quellen erreichbar. Dreamix erstellt den Entwurf mit lokalem Wissen …";
-            DreamixResearchStatusText.Text = facts.Count > 0
-                ? $"Fertig: {facts.Count} passende Texttreffer ausgewählt. Die Zeichnung erfolgt lokal."
-                : "Keine Treffer erhalten. Es wird nur lokales Wissen verwendet.";
+                ? $"{facts.Count} passende Recherchehinweise gefunden. Dreamix zeichnet das erkannte Motiv lokal …"
+                : "Keine passenden Online-Quellen erreichbar. Dreamix erstellt den Entwurf mit lokalen Motivregeln …";
 
             string researchContext = string.Join(" ", facts);
             dreamixLastFeatures = dreamixDrawing.DetectFeatures(description, style, researchContext);
@@ -142,7 +141,7 @@ public partial class MainWindow
 
     private void DreamixImportTrainingImages_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog
+        var dialog = new OpenFileDialog
         {
             Title = "Bilder zum Dreamix-Lernen auswählen",
             Filter = "Bilddateien|*.png;*.jpg;*.jpeg|PNG|*.png|JPEG|*.jpg;*.jpeg",
