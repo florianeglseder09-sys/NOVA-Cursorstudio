@@ -488,6 +488,16 @@
                         <Button Content="▱  Radierer" Click="EraserTool_Click"/>
                         <Button Content="▨  Fülleimer" Click="FillTool_Click"/>
                         <Button Content="／  Gerade Linie" Click="LineTool_Click"/>
+                        <Button Content="◉  Pipette" Click="EyedropperTool_Click"/>
+                        <Button Content="▤  Verlauf auf Ebene" Click="ApplyGradient_Click"/>
+                        <CheckBox x:Name="SymmetryCheckBox" Content="↔  Horizontal spiegeln"
+                                  Foreground="#E9D5FF" Margin="2,8,0,4"/>
+                        <TextBlock Text="FÜLLEIMER-TOLERANZ" Foreground="#C084FC"
+                                   FontSize="10" FontWeight="Bold" Margin="0,10,0,3"/>
+                        <Slider x:Name="FillToleranceSlider" Minimum="0" Maximum="100"
+                                Value="24" TickFrequency="5"/>
+                        <TextBlock Text="0 = exakt · 100 = sehr tolerant" Foreground="#BCA9CE"
+                                   FontSize="9" TextWrapping="Wrap"/>
                         <Grid Margin="0,6,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -545,6 +555,8 @@
                         <Button Content="Bild importieren" Click="EditorImport_Click"
                                 Margin="0,18,0,0"/>
                         <Button Content="Alles löschen" Click="ClearCanvas_Click"/>
+                        <Button Content="PNG exportieren" Click="ExportEditorPng_Click"/>
+                        <Button Content="Ebene umbenennen / verwalten" Click="ManageLayer_Click"/>
                     </StackPanel>
                 </ScrollViewer>
             </Border>
@@ -631,7 +643,7 @@
                                 Background="#FFFFFF" BorderBrush="#D8B4FE"
                                 BorderThickness="1" CornerRadius="6" Margin="0,8,0,8"/>
                         <TextBlock Text="Farbpalette" Foreground="#BCA9CE" FontSize="11"/>
-                        <UniformGrid Columns="5" Margin="0,7,0,10">
+                        <UniformGrid x:Name="PaletteGrid" Columns="5" Margin="0,7,0,10">
                             <Button Background="#FFFFFF" Click="PaletteColor_Click" Tag="#FFFFFFFF" Content=" "/>
                             <Button Background="#000000" Click="PaletteColor_Click" Tag="#FF000000" Content=" "/>
                             <Button Background="#FF0000" Click="PaletteColor_Click" Tag="#FFFF0000" Content=" "/>
@@ -643,6 +655,12 @@
                             <Button Background="#A855F7" Click="PaletteColor_Click" Tag="#FFA855F7" Content=" "/>
                             <Button Background="#FF8800" Click="PaletteColor_Click" Tag="#FFFF8800" Content=" "/>
                         </UniformGrid>
+                        <Button Content="＋ Aktuelle Farbe zur Palette" Click="AddPaletteColor_Click"/>
+
+                        <TextBlock Text="PINSEL-DECKKRAFT" Foreground="#C084FC"
+                                   FontSize="10" FontWeight="Bold" Margin="0,12,0,3"/>
+                        <Slider x:Name="BrushOpacitySlider" Minimum="5" Maximum="100"
+                                Value="100" TickFrequency="5"/>
 
                         <TextBlock Text="RGB-Farbwerte" Foreground="#BCA9CE" FontSize="11"/>
                         <TextBlock Text="Rot (0–255)" Foreground="#BCA9CE" FontSize="10" Margin="0,8,0,2"/>
