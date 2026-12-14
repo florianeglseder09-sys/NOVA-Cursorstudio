@@ -1,31 +1,39 @@
-DREAMIX AI – Offline-first Kreativ- und Lernengine
+DREAMIX AI – lokale Kreativ- und Lernengine
 
-Standardverhalten:
-- Dreamix verwendet standardmäßig keine Internetverbindung.
-- Die optionale Online-Recherche ist im UI ausdrücklich deaktiviert und muss vom Nutzer eingeschaltet werden.
-- Online-Recherche bedeutet nur Text-/Bildkatalogsuche; sie ist KEINE Cloud-Bildgenerierung.
-- Es werden keine kostenpflichtigen Bild-APIs und keine API-Schlüssel verwendet.
+Funktionen:
+- Eigener Bereich DREAMIX AI in NOVA CURSORS
+- Beschreibungen werden mit lokalen Begriff-/Designregeln ausgewertet
+- Optionale Internetrecherche über die öffentliche Wikipedia-Such-API
+- Recherchehinweise werden lokal in der Wissensdatenbank gespeichert und als zusätzlicher Designkontext verwendet
+- Eigene WPF-Vektorzeichenengine konstruiert Cursorformen, Verzierungen, Farben und Stile
+- PNG-Ausgabe (512 x 512) mit transparentem Hintergrund
+- PNG speichern oder direkt zur Kategorie „Dreamix AI“ in der Cursorauswahl hinzufügen
+- Feedback (Gefällt mir / Verbessern) speichert Erfahrungen und passt Gewichtungen für spätere Entwürfe an
 
-Lokale Funktionen:
-- WPF-Vektorzeichenengine für ausgewählte Motiv- und Stilregeln.
-- PNG-Ausgabe (512 x 512) mit transparentem Hintergrund.
-- PNG speichern oder direkt zur Kategorie „Dreamix AI“ hinzufügen.
-- Lernbilder, recherchierte Hinweise (falls freiwillig aktiviert) und Bewertungen werden lokal gespeichert.
-- Feedback verändert Gewichtungen bekannter Designmerkmale.
-
-Wichtige technische Grenzen:
-- Die aktuelle Zeichenengine ist regelbasiert und kein generatives neuronales Bildmodell.
-- Sie kann nicht beliebige Motive wie ein großes Bild-KI-Modell frei visualisieren.
-- Der lokale Erfahrungsspeicher trainiert kein neuronales Netz; er speichert Merkmale und passt bekannte Gewichtungen an.
-- Die NVIDIA T500 ist eine GPU mit begrenztem Grafikspeicher. Ein zusätzliches lokales generatives Modell müsste separat installiert und hinsichtlich Speicherbedarf getestet werden.
-- Es wird kein kostenpflichtiger Cloud-Dienst automatisch verwendet. Ein kostenloser Cloud-Bilddienst kann nicht garantiert werden, da Gratisangebote und Nutzungslimits sich ändern können.
+Keine externe Bild-KI:
+- Keine OpenAI Images API
+- Kein API-Schlüssel erforderlich
+- Keine Bildgenerierungsgebühren durch Dreamix
+- Die Recherche benötigt eine Internetverbindung. Bei Offlinebetrieb wird lokal weitergezeichnet.
 
 Lokale Daten:
-%LOCALAPPDATA%\\NOVA CURSORS\\DreamixAI\\knowledge.json
-%LOCALAPPDATA%\\NOVA CURSORS\\DreamixAI\\Dreamix-*.png
-%LOCALAPPDATA%\\NOVA CURSORS\\DreamixAI\\TrainingImages\\
+%LOCALAPPDATA%\NOVA CURSORS\DreamixAI\knowledge.json
+%LOCALAPPDATA%\NOVA CURSORS\DreamixAI\Dreamix-*.png
+
+Lernverhalten und Grenzen:
+Dreamix nutzt eine nachvollziehbare, regelbasierte Kreativengine und einen lokalen Erfahrungsspeicher. Nutzerbewertungen verändern die Gewichtung bekannter Stile und Motive; recherchierte Textauszüge können Designmerkmale ergänzen. Das System trainiert kein neuronales Netz, schreibt keinen eigenen Programmcode um und besitzt kein menschenähnliches freies Denken. Neue Motive und Zeichenregeln müssen durch Softwareupdates ergänzt werden. Die Lernhistorie kann langfristig wachsen; die letzten 500 Bewertungen werden gespeichert.
 
 Voraussetzungen:
 - Windows
 - .NET 8 Desktop Runtime
-- Internet nur, wenn „Optionale Online-Recherche erlauben“ manuell aktiviert wird
+- Internetverbindung nur für optionale Recherche
+
+
+NEU: INTERNETBILDER VERWENDEN
+- Separater Button „Internetbild suchen, freistellen & anpassen“ sucht Rasterbilder auf Wikimedia Commons.
+- Es werden nur Treffer mit CC0, Public-Domain-, CC BY- oder CC BY-SA-Kennzeichnung verwendet.
+- Das Bild wird lokal heruntergeladen, auf 512 x 512 angepasst und als PNG mit transparentem Hintergrund gespeichert.
+- Zu jedem Ergebnis wird eine .source.txt-Datei mit Titel, Urheber, Lizenz und Quellseite abgelegt. Lizenzbedingungen und Namensnennung sind bei Weiterverwendung einzuhalten.
+- Die Hintergrundentfernung ist eine lokale Randfarben-/Flood-Fill-Methode, keine neuronale KI-Segmentierung. Sie funktioniert am besten bei einfarbigen, klar abgegrenzten Hintergründen und kann bei komplexen Fotos sichtbare Ränder oder fehlende Bildteile erzeugen.
+- Nicht jedes Motiv ist auf Commons verfügbar oder frei lizenziert. In diesem Fall wird kein Bild geladen.
+- Für die Suche und den Download ist eine Internetverbindung erforderlich; die Bildbearbeitung erfolgt lokal und verursacht keine API-Gebühren.
