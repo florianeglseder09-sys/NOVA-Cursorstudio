@@ -1561,14 +1561,125 @@ public partial class MainWindow
             return;
 
         EnsureLayers();
-        var fill = new System.Windows.Shapes.Rectangle
+
+        int width = Math.Clamp((int)Math.Round(DrawingCanvas.Width), 1, MaximumCanvasSize);
+        int height = Math.Clamp((int)Math.Round(DrawingCanvas.Height), 1, MaximumCanvasSize);
+        int seedX = (int)Math.Floor(position.X * width / Math.Max(1.0, DrawingCanvas.Width));
+        int seedY = (int)Math.Floor(position.Y * height / Math.Max(1.0, DrawingCanvas.Height));
+
+        if (seedX < 0 || seedY < 0 || seedX >= width || seedY >= height)
+            return;
+
+        // Die aktive Ebene wird gerendert, damit Linien, Bilder und bereits vorhandene
+        // Inhalte als Begrenzungen für die Bereichsfüllung erkannt werden.
+        var rendered = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        rendered.Render(ActiveLayer);
+
+        int stride = width * 4;
+        byte[] sourcePixels = new byte[stride * height];
+        rendered.CopyPixels(sourcePixels, stride, 0);
+
+        int seedIndex = seedY * stride + seedX * 4;
+        byte targetB = sourcePixels[seedIndex];
+        byte targetG = sourcePixels[seedIndex + 1];
+        byte targetR = sourcePixels[seedIndex + 2];
+        byte targetA = sourcePixels[seedIndex + 3];
+
+        const int colorTolerance = 24;
+        const byte transparentThreshold = 16;
+
+        bool MatchesTarget(int pixelIndex)
         {
+            byte a = sourcePixels[pixelIndex + 3];
+            if (targetA < transparentThreshold)
+                return a < transparentThreshold;
+
+            if (a < transparentThreshold || Math.Abs(a - targetA) > colorTolerance)
+                return false;
+
+            return Math.Abs(sourcePixels[pixelIndex] - targetB) <= colorTolerance
+                && Math.Abs(sourcePixels[pixelIndex + 1] - targetG) <= colorTolerance
+                && Math.Abs(sourcePixels[pixelIndex + 2] - targetR) <= colorTolerance;
+        }
+
+        // Vier-Nachbarn-Flood-Fill: Diagonal benachbarte Bereiche gelten nicht
+        // automatisch als verbunden. So bleiben geschlossene Konturen erhalten.
+        bool[] visited = new bool[width * height];
+        int[] queue = new int[width * height];
+        int head = 0;
+        int tail = 0;
+        int seed = seedY * width + seedX;
+        visited[seed] = true;
+        queue[tail++] = seed;
+
+        while (head < tail)
+        {
+            int current = queue[head++];
+            int x = current % width;
+            int y = current / width;
+
+            void TryAdd(int nx, int ny)
+            {
+                if (nx < 0 || ny < 0 || nx >= width || ny >= height)
+                    return;
+
+                int next = ny * width + nx;
+                if (visited[next])
+                    return;
+
+                int pixelIndex = next * 4;
+                if (!MatchesTarget(pixelIndex))
+                    return;
+
+                visited[next] = true;
+                queue[tail++] = next;
+            }
+
+            TryAdd(x - 1, y);
+            TryAdd(x + 1, y);
+            TryAdd(x, y - 1);
+            TryAdd(x, y + 1);
+        }
+
+        if (tail == 0)
+            return;
+
+        // Nur die gefundenen Pixel werden eingefärbt; alle anderen bleiben transparent.
+        byte[] fillPixels = new byte[stride * height];
+        byte alpha = currentColor.A;
+        byte blue = (byte)(currentColor.B * alpha / 255);
+        byte green = (byte)(currentColor.G * alpha / 255);
+        byte red = (byte)(currentColor.R * alpha / 255);
+
+        for (int i = 0; i < visited.Length; i++)
+        {
+            if (!visited[i])
+                continue;
+
+            int pixelIndex = i * 4;
+            fillPixels[pixelIndex] = blue;
+            fillPixels[pixelIndex + 1] = green;
+            fillPixels[pixelIndex + 2] = red;
+            fillPixels[pixelIndex + 3] = alpha;
+        }
+
+        BitmapSource fillBitmap = BitmapSource.Create(
+            width, height, 96, 96, PixelFormats.Pbgra32, null, fillPixels, stride);
+        fillBitmap.Freeze();
+
+        var fillImage = new WpfImage
+        {
+            Source = fillBitmap,
             Width = DrawingCanvas.Width,
             Height = DrawingCanvas.Height,
-            Fill = new SolidColorBrush(currentColor),
+            Stretch = Stretch.Fill,
             IsHitTestVisible = false
         };
-        ActiveLayer.Children.Insert(0, fill);
+
+        // Falls die Ebene ein Basisbild enthält, kommt die Füllung direkt darüber,
+        // aber weiterhin unter den danach gezeichneten Konturen.
+        int insertIndex = ActiveLayer.Children.Count > 0 && ActiveLayer.Children[0] is WpfImage ? 1 : 0;
+        ActiveLayer.Children.Insert(Math.Min(insertIndex, ActiveLayer.Children.Count), fillImage);
     }
 
     // --------------------------------------------------
