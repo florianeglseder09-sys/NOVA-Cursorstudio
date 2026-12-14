@@ -387,7 +387,7 @@ public partial class MainWindow : Window
 
     private void MusicDelete_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button button || button.DataContext is not MusicTrack track) return;
+        if (sender is not System.Windows.Controls.Button button || button.DataContext is not MusicTrack track) return;
 
         if (ReferenceEquals(MusicTrackList.SelectedItem, track))
         {
