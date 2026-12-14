@@ -25,6 +25,7 @@ public partial class MainWindow
         MusicView.Visibility = Visibility.Collapsed;
         CursorAnimationView.Visibility = Visibility.Collapsed;
         ClickLabView.Visibility = Visibility.Visible;
+        DreamixAIView.Visibility = Visibility.Collapsed;
         ApplyButton.Visibility = Visibility.Collapsed;
         SelectionTabButton.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(40,24,63));
         EditorTabButton.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(40,24,63));
