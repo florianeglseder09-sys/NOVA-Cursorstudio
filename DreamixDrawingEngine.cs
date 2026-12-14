@@ -36,6 +36,17 @@ internal sealed class DreamixDrawingEngine
         const int size = 512;
         string p = (prompt + " " + researchContext).ToLowerInvariant();
         Color accent = PickAccent(p, style);
+        // Imported learning images influence the palette after repeated examples.
+        var learnedPalettes = new[]
+        {
+            (Feature: "blue", Color: Color.FromRgb(75, 145, 255)),
+            (Feature: "green", Color: Color.FromRgb(75, 195, 125)),
+            (Feature: "warm-red", Color: Color.FromRgb(235, 92, 82)),
+            (Feature: "gold-yellow", Color: Color.FromRgb(245, 190, 65))
+        };
+        var learnedPalette = learnedPalettes.OrderByDescending(x => knowledge.GetPreference(x.Feature)).First();
+        if (knowledge.GetPreference(learnedPalette.Feature) >= 2 &&
+            learnedPalette.Feature != "neutral") accent = learnedPalette.Color;
         int preference = knowledge.GetPreference(style.ToLowerInvariant());
         if (preference >= 2) accent = Shift(accent, 1.12);
         else if (preference <= -2) accent = Shift(accent, .82);
