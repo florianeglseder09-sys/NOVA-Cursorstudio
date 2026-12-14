@@ -2152,7 +2152,7 @@ public partial class MainWindow
             bitmap.CopyPixels(new Int32Rect(x, y, 1, 1), pixel, 4, 0);
             byte a = pixel[3];
             if (a == 0) return;
-            currentColor = Color.FromArgb(a,
+            currentColor = System.Windows.Media.Color.FromArgb(a,
                 (byte)Math.Clamp(pixel[2] * 255 / a, 0, 255),
                 (byte)Math.Clamp(pixel[1] * 255 / a, 0, 255),
                 (byte)Math.Clamp(pixel[0] * 255 / a, 0, 255));
@@ -2161,7 +2161,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Die Farbe konnte nicht übernommen werden: {ex.Message}",
+            System.Windows.MessageBox.Show($"Die Farbe konnte nicht übernommen werden: {ex.Message}",
                 "NOVA Cursorstudio", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -2179,13 +2179,13 @@ public partial class MainWindow
         if (PaletteGrid == null) return;
         string hex = currentColor.ToString();
         foreach (var child in PaletteGrid.Children)
-            if (child is Button existing && string.Equals(existing.Tag?.ToString(), hex, StringComparison.OrdinalIgnoreCase))
+            if (child is System.Windows.Controls.Button existing && string.Equals(existing.Tag?.ToString(), hex, StringComparison.OrdinalIgnoreCase))
                 return;
-        var button = new Button
+        var button = new System.Windows.Controls.Button
         {
             Content = " ", Tag = hex,
             Background = new SolidColorBrush(currentColor),
-            BorderBrush = Brushes.White, BorderThickness = new Thickness(1),
+            BorderBrush = System.Windows.Media.Brushes.White, BorderThickness = new Thickness(1),
             Margin = new Thickness(2), Height = 25,
             ToolTip = $"Gespeicherte Farbe {hex}"
         };
@@ -2204,8 +2204,8 @@ public partial class MainWindow
             MappingMode = BrushMappingMode.RelativeToBoundingBox
         };
         gradient.GradientStops.Add(new GradientStop(GetEditorStrokeColor(), 0));
-        gradient.GradientStops.Add(new GradientStop(Color.FromArgb(0, currentColor.R, currentColor.G, currentColor.B), 1));
-        var rectangle = new Rectangle
+        gradient.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(0, currentColor.R, currentColor.G, currentColor.B), 1));
+        var rectangle = new System.Windows.Shapes.Rectangle
         {
             Width = DrawingCanvas.Width, Height = DrawingCanvas.Height,
             Fill = gradient, IsHitTestVisible = false
@@ -2222,7 +2222,7 @@ public partial class MainWindow
             int height = Math.Clamp((int)Math.Round(DrawingCanvas.Height), 1, MaximumCanvasSize);
             var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
             bitmap.Render(DrawingCanvas);
-            var dialog = new SaveFileDialog
+            var dialog = new Microsoft.Win32.SaveFileDialog
             {
                 Title = "Cursor-Design als PNG exportieren",
                 Filter = "PNG-Bild (*.png)|*.png",
@@ -2239,7 +2239,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"Der PNG-Export ist fehlgeschlagen: {ex.Message}",
+            System.Windows.MessageBox.Show($"Der PNG-Export ist fehlgeschlagen: {ex.Message}",
                 "NOVA Cursorstudio", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -2268,12 +2268,12 @@ public partial class MainWindow
             Title = "Ebene umbenennen", Width = 330, Height = 145,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Owner = this, ResizeMode = ResizeMode.NoResize,
-            Background = new SolidColorBrush(Color.FromRgb(23, 16, 39)),
-            Foreground = Brushes.White
+            Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(23, 16, 39)),
+            Foreground = System.Windows.Media.Brushes.White
         };
         var panel = new StackPanel { Margin = new Thickness(14) };
-        var input = new TextBox { Text = editorLayers[activeLayerIndex].Name, Margin = new Thickness(0, 0, 0, 10), Padding = new Thickness(6) };
-        var ok = new Button { Content = "Übernehmen", IsDefault = true, Padding = new Thickness(8) };
+        var input = new System.Windows.Controls.TextBox { Text = editorLayers[activeLayerIndex].Name, Margin = new Thickness(0, 0, 0, 10), Padding = new Thickness(6) };
+        var ok = new System.Windows.Controls.Button { Content = "Übernehmen", IsDefault = true, Padding = new Thickness(8) };
         ok.Click += (_, _) => { if (!string.IsNullOrWhiteSpace(input.Text)) { editorLayers[activeLayerIndex].Name = input.Text.Trim(); UpdateLayerDisplay(); dialog.DialogResult = true; dialog.Close(); } };
         panel.Children.Add(input); panel.Children.Add(ok); dialog.Content = panel;
         dialog.ShowDialog();
@@ -2291,7 +2291,7 @@ public partial class MainWindow
         source.Surface.Visibility = Visibility.Visible;
         bitmap.Render(source.Surface);
         source.Surface.Visibility = oldVisibility;
-        var image = new Image { Source = bitmap, Width = DrawingCanvas.Width, Height = DrawingCanvas.Height, Stretch = Stretch.Fill, IsHitTestVisible = false };
+        var image = new System.Windows.Controls.Image { Source = bitmap, Width = DrawingCanvas.Width, Height = DrawingCanvas.Height, Stretch = Stretch.Fill, IsHitTestVisible = false };
         AddLayerSurface(source.Name + " Kopie");
         activeLayerIndex = editorLayers.Count - 1;
         ActiveLayer.Children.Add(image);
