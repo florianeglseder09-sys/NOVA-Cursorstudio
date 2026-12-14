@@ -361,6 +361,11 @@
                                 <ComboBoxItem Content="Minimalistisch"/>
                                 <ComboBoxItem Content="Pixel Art"/>
                             </ComboBox>
+                            <TextBlock Text="EIGENE LERNBILDER" Foreground="#C084FC" FontSize="11" FontWeight="Bold" Margin="0,14,0,5"/>
+                            <Button Content="＋  Bilder zum Lernen hinzufügen" Click="DreamixImportTrainingImages_Click" Padding="8,7"/>
+                            <ListBox x:Name="DreamixTrainingImagesList" Height="78" Margin="0,6,0,0"
+                                     Background="#100B19" Foreground="#F7F0FF" BorderBrush="#49316B"
+                                     FontSize="10"/>
                             <TextBlock Text="PNG-AUSGABE: 512 × 512 · TRANSPARENTER HINTERGRUND" Foreground="#9D8BAF" FontSize="10" Margin="0,12,0,0" TextWrapping="Wrap"/>
                             <Button x:Name="DreamixGenerateButton" Content="✧  CURSOR MIT DREAMIX ERSTELLEN"
                                     Click="DreamixGenerate_Click" Background="#7136A8"
@@ -377,12 +382,22 @@
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <TextBlock Text="PNG-VORSCHAU" Foreground="#D8B4FE"
                                    FontWeight="Bold" FontSize="13"/>
                         <Border Grid.Row="1" Background="#100B19" BorderBrush="#49316B"
+                                BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,8,0,0">
+                            <StackPanel>
+                                <TextBlock Text="DREAMIX RECHERCHE · LIVE" Foreground="#D8B4FE" FontSize="10" FontWeight="Bold"/>
+                                <TextBlock x:Name="DreamixResearchStatusText" Text="Wartet auf eine Suche …" Foreground="#BCA9CE" FontSize="10" TextWrapping="Wrap" Margin="0,3,0,4"/>
+                                <ListBox x:Name="DreamixResearchResultsList" Height="72" Background="#171026"
+                                         Foreground="#F7F0FF" BorderBrush="#49316B" FontSize="10"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Row="2" Background="#100B19" BorderBrush="#49316B"
                                 BorderThickness="1" CornerRadius="10" Margin="0,12"
                                 Padding="18">
                             <Grid>
@@ -394,22 +409,12 @@
                                        Visibility="Collapsed"/>
                             </Grid>
                         </Border>
-                        <StackPanel Grid.Row="2">
+                        <StackPanel Grid.Row="3">
                             <WrapPanel HorizontalAlignment="Center">
                                 <Button x:Name="DreamixGoodButton" Content="👍  Gefällt mir" Click="DreamixRateGood_Click" IsEnabled="False" Margin="0,0,8,0"/>
                                 <Button x:Name="DreamixBadButton" Content="👎  Verbessern" Click="DreamixRateBad_Click" IsEnabled="False"/>
                             </WrapPanel>
                             <TextBlock x:Name="DreamixLearningText" Text="Wissensdatenbank wird geladen …" Foreground="#BCA9CE" FontSize="10" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,7,0,2"/>
-                            <Button Content="＋  Bilder zum Lernen hinzufügen"
-                                    Click="DreamixImportTrainingImages_Click"
-                                    Background="#7136A8" BorderBrush="#D8B4FE"
-                                    Margin="0,8,0,0"/>
-                            <TextBlock Text="GESPEICHERTE LERNBILDER" Foreground="#C084FC"
-                                       FontSize="10" FontWeight="Bold" Margin="0,8,0,4"/>
-                            <ListBox x:Name="DreamixTrainingImagesList" Height="76"
-                                     Background="#100B19" Foreground="#F7F0FF"
-                                     BorderBrush="#49316B" FontSize="10"
-                                     ScrollViewer.VerticalScrollBarVisibility="Auto"/>
                             <WrapPanel HorizontalAlignment="Center">
                             <Button x:Name="DreamixSaveButton" Content="↓  PNG herunterladen"
                                     Click="DreamixSave_Click" IsEnabled="False"
