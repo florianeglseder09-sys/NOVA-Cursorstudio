@@ -36,8 +36,8 @@ internal sealed class DreamixInternetImageService
         if (query.Length < 2)
             throw new InvalidOperationException("Bitte gib ein konkretes Motiv für die Bildersuche ein.");
 
-        string searchUrl = "https://www.google.com/search?tbm=isch&hl=de&q=" + Uri.EscapeDataString(query);
-        report?.Invoke("Microsoft Edge wird geöffnet. Google Bilder lädt die Suchergebnisse …");
+        string searchUrl = "https://www.google.com/search?tbm=isch&hl=de&safe=off&q=" + Uri.EscapeDataString(query);
+        report?.Invoke("Microsoft Edge wird geöffnet. Google Bilder startet mit SafeSearch = Aus …");
 
         string? edgePath = FindEdge();
         if (edgePath == null)
