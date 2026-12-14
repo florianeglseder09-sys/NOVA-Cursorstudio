@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -139,6 +140,32 @@ public partial class MainWindow : Window
 
     private string MusicFolderPath => System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "Music");
 
+    // Vergleicht den tatsächlichen Dateiinhalt statt nur Dateinamen.
+    private static string? GetMusicFileHash(string? path)
+    {
+        string? resolved = ResolveMusicFile(path);
+        if (string.IsNullOrWhiteSpace(resolved) || !File.Exists(resolved)) return null;
+        try
+        {
+            using var stream = File.OpenRead(resolved);
+            return Convert.ToHexString(SHA256.HashData(stream));
+        }
+        catch { return null; }
+    }
+
+    private bool IsDuplicateMusicFile(string file, MusicTrack? except = null)
+    {
+        string? hash = GetMusicFileHash(file);
+        if (hash == null) return false;
+        foreach (var track in musicTracks)
+        {
+            if (ReferenceEquals(track, except)) continue;
+            if (string.Equals(GetMusicFileHash(track.Path), hash, StringComparison.Ordinal))
+                return true;
+        }
+        return false;
+    }
+
     private void ScanMusicFolder()
     {
         try
@@ -165,6 +192,9 @@ public partial class MainWindow : Window
                     new[] { "Close Eyes", "Lost Within", "Missing You", "Resonance" }
                         .Contains(title, StringComparer.OrdinalIgnoreCase))
                     continue;
+
+                if (IsDuplicateMusicFile(fullPath))
+                    continue; // Zweite identische Datei nicht als Song aufnehmen.
 
                 var existingByPath = musicTracks.FirstOrDefault(t =>
                 {
@@ -329,17 +359,46 @@ public partial class MainWindow : Window
         };
         if (dialog.ShowDialog(this) == true)
         {
+            int imported = 0;
+            int duplicates = 0;
             foreach (string file in dialog.FileNames)
+            {
+                if (IsDuplicateMusicFile(file))
+                {
+                    duplicates++;
+                    continue;
+                }
+
                 musicTracks.Add(new MusicTrack
                 {
                     Title = System.IO.Path.GetFileNameWithoutExtension(file),
                     Artist = "Eigene Datei",
                     Path = file
                 });
+                imported++;
+            }
             RefreshMusicList();
             SaveMusicPlaylist();
-            MusicStatusText.Text = $"{dialog.FileNames.Length} Song(s) importiert.";
+            MusicStatusText.Text = duplicates > 0
+                ? $"{imported} Song(s) importiert. {duplicates} Duplikat(e) automatisch übersprungen."
+                : $"{imported} Song(s) importiert.";
         }
+    }
+
+    private void MusicDelete_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.DataContext is not MusicTrack track) return;
+
+        if (ReferenceEquals(MusicTrackList.SelectedItem, track))
+        {
+            musicPlayer.Stop();
+            NowPlayingText.Text = "Kein Song ausgewählt";
+        }
+
+        musicTracks.Remove(track);
+        RefreshMusicList();
+        SaveMusicPlaylist();
+        MusicStatusText.Text = $"\"{track.Title}\" aus der NOVA-Playlist entfernt. Die Originaldatei bleibt erhalten.";
     }
 
     private void MusicPlay_Click(object sender, RoutedEventArgs e) => PlaySelectedMusic();
