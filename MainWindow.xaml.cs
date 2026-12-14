@@ -46,6 +46,8 @@ public partial class MainWindow : Window
     private readonly List<LightPointData> lightPoints = new();
     private LightPointData? selectedLightPoint;
     private bool isPlacingLightPoint;
+    // Verhindert rekursive SelectionChanged-/Slider-Events beim Aktualisieren der Lichtpunkt-Steuerung.
+    private bool isRefreshingLightPointControls;
 
     private sealed class LightPointData
     {
@@ -1699,23 +1701,47 @@ public partial class MainWindow : Window
     }
 
     private void LightPointSelectBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    { if (LightPointSelectBox.SelectedItem is LightPointData point) { selectedLightPoint=point; RefreshLightPointControls(); } }
+    {
+        // SelectedItem wird auch beim programmgesteuerten Aktualisieren geändert.
+        // In diesem Fall darf kein weiterer Refresh gestartet werden.
+        if (isRefreshingLightPointControls) return;
+
+        if (LightPointSelectBox.SelectedItem is LightPointData point)
+        {
+            selectedLightPoint = point;
+            RefreshLightPointControls();
+        }
+    }
 
     private void RefreshLightPointControls()
     {
-        LightPointSelectBox.ItemsSource=null; LightPointSelectBox.ItemsSource=lightPoints;
-        LightPointSelectBox.SelectedItem=selectedLightPoint;
-        if (selectedLightPoint==null) return;
-        LightPointWidthSlider.Value=selectedLightPoint.Width; LightPointHeightSlider.Value=selectedLightPoint.Height;
-        LightPointBrightnessSlider.Value=selectedLightPoint.Brightness;
-        LightPointWidthText.Text=$"{selectedLightPoint.Width:0} px";
-        LightPointHeightText.Text=$"{selectedLightPoint.Height:0} px";
-        LightPointBrightnessText.Text=$"{selectedLightPoint.Brightness:0} %";
+        if (isRefreshingLightPointControls) return;
+
+        isRefreshingLightPointControls = true;
+        try
+        {
+            LightPointSelectBox.ItemsSource = null;
+            LightPointSelectBox.ItemsSource = lightPoints;
+            LightPointSelectBox.SelectedItem = selectedLightPoint;
+
+            if (selectedLightPoint == null) return;
+
+            LightPointWidthSlider.Value = selectedLightPoint.Width;
+            LightPointHeightSlider.Value = selectedLightPoint.Height;
+            LightPointBrightnessSlider.Value = selectedLightPoint.Brightness;
+            LightPointWidthText.Text = $"{selectedLightPoint.Width:0} px";
+            LightPointHeightText.Text = $"{selectedLightPoint.Height:0} px";
+            LightPointBrightnessText.Text = $"{selectedLightPoint.Brightness:0} %";
+        }
+        finally
+        {
+            isRefreshingLightPointControls = false;
+        }
     }
 
     private void LightPointSettings_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (!IsLoaded || selectedLightPoint==null || LightPointWidthText==null) return;
+        if (isRefreshingLightPointControls || !IsLoaded || selectedLightPoint == null || LightPointWidthText == null) return;
         selectedLightPoint.Width=Math.Clamp(LightPointWidthSlider.Value,1,256);
         selectedLightPoint.Height=Math.Clamp(LightPointHeightSlider.Value,1,256);
         selectedLightPoint.Brightness=Math.Clamp(LightPointBrightnessSlider.Value,0,100);
