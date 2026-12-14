@@ -2125,10 +2125,10 @@ public partial class MainWindow
 
     private Polyline? mirrorStroke;
 
-    private Color GetEditorStrokeColor()
+    private System.Windows.Media.Color GetEditorStrokeColor()
     {
         double opacity = Math.Clamp(BrushOpacitySlider?.Value ?? 100, 5, 100) / 100.0;
-        return Color.FromArgb((byte)Math.Round(currentColor.A * opacity),
+        return System.Windows.Media.Color.FromArgb((byte)Math.Round(currentColor.A * opacity),
             currentColor.R, currentColor.G, currentColor.B);
     }
 
