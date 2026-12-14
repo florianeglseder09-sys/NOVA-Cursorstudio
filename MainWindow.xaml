@@ -400,6 +400,16 @@
                                 <Button x:Name="DreamixBadButton" Content="👎  Verbessern" Click="DreamixRateBad_Click" IsEnabled="False"/>
                             </WrapPanel>
                             <TextBlock x:Name="DreamixLearningText" Text="Wissensdatenbank wird geladen …" Foreground="#BCA9CE" FontSize="10" TextWrapping="Wrap" HorizontalAlignment="Center" Margin="0,7,0,2"/>
+                            <Button Content="＋  Bilder zum Lernen hinzufügen"
+                                    Click="DreamixImportTrainingImages_Click"
+                                    Background="#7136A8" BorderBrush="#D8B4FE"
+                                    Margin="0,8,0,0"/>
+                            <TextBlock Text="GESPEICHERTE LERNBILDER" Foreground="#C084FC"
+                                       FontSize="10" FontWeight="Bold" Margin="0,8,0,4"/>
+                            <ListBox x:Name="DreamixTrainingImagesList" Height="76"
+                                     Background="#100B19" Foreground="#F7F0FF"
+                                     BorderBrush="#49316B" FontSize="10"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"/>
                             <WrapPanel HorizontalAlignment="Center">
                             <Button x:Name="DreamixSaveButton" Content="↓  PNG herunterladen"
                                     Click="DreamixSave_Click" IsEnabled="False"
