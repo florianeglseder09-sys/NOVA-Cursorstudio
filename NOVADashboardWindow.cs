@@ -28,25 +28,25 @@ public sealed class NOVADashboardWindow : Window
         Title = "NOVA CURSORSTUDIO – Dashboard";
         Width = 900; Height = 680; MinWidth = 760; MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        Background = new SolidColorBrush(Color.FromRgb(12, 8, 22));
-        Foreground = Brushes.White;
+        Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(12, 8, 22));
+        Foreground = System.Windows.Media.Brushes.White;
         Directory.CreateDirectory(dataRoot);
 
         var root = new DockPanel { Margin = new Thickness(20) };
         Content = root;
         var heading = new StackPanel { Margin = new Thickness(0,0,0,16) };
-        heading.Children.Add(new TextBlock { Text = "NOVA CURSORSTUDIO", FontSize = 25, FontWeight = FontWeights.Bold, Foreground = Brushes.MediumPurple });
-        heading.Children.Add(new TextBlock { Text = "Dashboard • Projekte • Bibliothek • Testlabor • Qualität", Foreground = Brushes.Gainsboro });
+        heading.Children.Add(new TextBlock { Text = "NOVA CURSORSTUDIO", FontSize = 25, FontWeight = FontWeights.Bold, Foreground = System.Windows.Media.Brushes.MediumPurple });
+        heading.Children.Add(new TextBlock { Text = "Dashboard • Projekte • Bibliothek • Testlabor • Qualität", Foreground = System.Windows.Media.Brushes.Gainsboro });
         DockPanel.SetDock(heading, Dock.Top); root.Children.Add(heading);
 
-        var tabs = new TabControl();
+        var tabs = new System.Windows.Controls.TabControl();
         root.Children.Add(tabs);
         tabs.Items.Add(BuildProjectsTab());
         tabs.Items.Add(BuildLibraryTab());
         tabs.Items.Add(BuildTestTab());
         tabs.Items.Add(BuildAssistantTab());
         tabs.Items.Add(BuildHelpTab());
-        var footer = new Border { Padding = new Thickness(10), Margin = new Thickness(0,12,0,0), Background = new SolidColorBrush(Color.FromRgb(28,18,43)), Child = status };
+        var footer = new Border { Padding = new Thickness(10), Margin = new Thickness(0,12,0,0), Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(28,18,43)), Child = status };
         DockPanel.SetDock(footer, Dock.Bottom); root.Children.Add(footer);
         RefreshProjects(); RefreshCursors();
     }
@@ -56,7 +56,7 @@ public sealed class NOVADashboardWindow : Window
     {
         var panel = new StackPanel { Margin = new Thickness(12) };
         panel.Children.Add(new TextBlock { Text = "Projektverwaltung", FontSize = 20, FontWeight = FontWeights.Bold });
-        panel.Children.Add(new TextBlock { Text = "Projektordner anlegen, öffnen und als ZIP-Sicherung exportieren.", Margin = new Thickness(0,6,0,12), Foreground = Brushes.LightGray });
+        panel.Children.Add(new TextBlock { Text = "Projektordner anlegen, öffnen und als ZIP-Sicherung exportieren.", Margin = new Thickness(0,6,0,12), Foreground = System.Windows.Media.Brushes.LightGray });
         panel.Children.Add(projectName);
         var buttons = new WrapPanel();
         buttons.Children.Add(Btn("Projekt anlegen", CreateProject));
@@ -69,7 +69,7 @@ public sealed class NOVADashboardWindow : Window
     private UIElement BuildLibraryTab()
     {
         var panel = new DockPanel { Margin = new Thickness(12) };
-        var actions = new StackPanel { Orientation = Orientation.Horizontal };
+        var actions = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
         actions.Children.Add(Btn("Aktualisieren", RefreshCursors));
         actions.Children.Add(Btn("Cursor importieren", ImportCursor));
         actions.Children.Add(Btn("Auswahl exportieren", ExportCursor));
@@ -82,10 +82,10 @@ public sealed class NOVADashboardWindow : Window
     {
         var panel = new StackPanel { Margin = new Thickness(12) };
         panel.Children.Add(new TextBlock { Text = "Cursor-Testlabor", FontSize = 20, FontWeight = FontWeights.Bold });
-        panel.Children.Add(new TextBlock { Text = "Wähle in der Bibliothek einen Cursor aus. Hier kannst du die Bilddatei auf unterschiedlichen Flächen prüfen.", Margin = new Thickness(0,6,0,12), Foreground = Brushes.LightGray });
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(new Border { Width=220, Height=180, Background=Brushes.White, Child=new TextBlock { Text="Heller Hintergrund", Foreground=Brushes.Black, VerticalAlignment=VerticalAlignment.Bottom, Margin=new Thickness(8) } });
-        row.Children.Add(new Border { Width=220, Height=180, Background=Brushes.Black, Margin=new Thickness(10,0,0,0), Child=new TextBlock { Text="Dunkler Hintergrund", Foreground=Brushes.White, VerticalAlignment=VerticalAlignment.Bottom, Margin=new Thickness(8) } });
+        panel.Children.Add(new TextBlock { Text = "Wähle in der Bibliothek einen Cursor aus. Hier kannst du die Bilddatei auf unterschiedlichen Flächen prüfen.", Margin = new Thickness(0,6,0,12), Foreground = System.Windows.Media.Brushes.LightGray });
+        var row = new StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal };
+        row.Children.Add(new Border { Width=220, Height=180, Background=System.Windows.Media.Brushes.White, Child=new TextBlock { Text="Heller Hintergrund", Foreground=System.Windows.Media.Brushes.Black, VerticalAlignment=VerticalAlignment.Bottom, Margin=new Thickness(8) } });
+        row.Children.Add(new Border { Width=220, Height=180, Background=System.Windows.Media.Brushes.Black, Margin=new Thickness(10,0,0,0), Child=new TextBlock { Text="Dunkler Hintergrund", Foreground=System.Windows.Media.Brushes.White, VerticalAlignment=VerticalAlignment.Bottom, Margin=new Thickness(8) } });
         panel.Children.Add(row); preview.Margin = new Thickness(0,16,0,0); panel.Children.Add(preview);
         panel.Children.Add(Btn("Qualitätsprüfung starten", RunQualityCheck));
         return Tab("Testlabor & Qualität", panel);
@@ -94,17 +94,17 @@ public sealed class NOVADashboardWindow : Window
     {
         var panel = new StackPanel { Margin = new Thickness(12) };
         panel.Children.Add(new TextBlock { Text = "Design-Assistent", FontSize = 20, FontWeight = FontWeights.Bold });
-        panel.Children.Add(new TextBlock { Text = "Farbpaletten als Startpunkt für neue Cursor-Designs.", Margin = new Thickness(0,6,0,12), Foreground=Brushes.LightGray });
+        panel.Children.Add(new TextBlock { Text = "Farbpaletten als Startpunkt für neue Cursor-Designs.", Margin = new Thickness(0,6,0,12), Foreground=System.Windows.Media.Brushes.LightGray });
         foreach (var palette in new[] {
             ("NOVA Violet", new[]{"#160B2B","#7136A8","#C084FC","#F7F0FF"}),
             ("Neon", new[]{"#071A20","#00D9FF","#A6FF00","#FFFFFF"}),
             ("Solar", new[]{"#24100A","#F97316","#FACC15","#FFF7ED"}),
             ("Ocean", new[]{"#061629","#0EA5E9","#38BDF8","#E0F2FE"}) })
         {
-            var row = new StackPanel { Orientation=Orientation.Horizontal, Margin=new Thickness(0,8,0,0) };
+            var row = new StackPanel { Orientation=System.Windows.Controls.Orientation.Horizontal, Margin=new Thickness(0,8,0,0) };
             row.Children.Add(new TextBlock { Text=palette.Item1, Width=130, VerticalAlignment=VerticalAlignment.Center });
             foreach(var hex in palette.Item2)
-                row.Children.Add(new Border { Width=42, Height=28, Margin=new Thickness(4,0,0,0), Background=(Brush)new BrushConverter().ConvertFromString(hex)! , ToolTip=hex });
+                row.Children.Add(new Border { Width=42, Height=28, Margin=new Thickness(4,0,0,0), Background=(System.Windows.Media.Brush)new BrushConverter().ConvertFromString(hex)! , ToolTip=hex });
             panel.Children.Add(row);
         }
         panel.Children.Add(new TextBlock { Text="Tipp: Nutze kontrastreiche Farben und prüfe die Sichtbarkeit auf hellen und dunklen Hintergründen.", Margin=new Thickness(0,20,0,0), TextWrapping=TextWrapping.Wrap });
@@ -125,7 +125,7 @@ public sealed class NOVADashboardWindow : Window
     }
     private WpfButton Btn(string label, Action action)
     {
-        var b = new WpfButton { Content=label, Margin=new Thickness(4), Padding=new Thickness(12,8,12,8), Background=new SolidColorBrush(Color.FromRgb(66,38,96)), Foreground=Brushes.White };
+        var b = new WpfButton { Content=label, Margin=new Thickness(4), Padding=new Thickness(12,8,12,8), Background=new SolidColorBrush(System.Windows.Media.Color.FromRgb(66,38,96)), Foreground=System.Windows.Media.Brushes.White };
         b.Click += (_,_) => action(); return b;
     }
     private string ProjectsPath => Path.Combine(dataRoot,"Projects");
@@ -151,7 +151,7 @@ public sealed class NOVADashboardWindow : Window
     private void BackupProject()
     {
         if(SelectedProject is null) { status.Text="Bitte zuerst ein Projekt auswählen."; return; }
-        var dialog=new SaveFileDialog { Filter="ZIP-Sicherung (*.zip)|*.zip", FileName=Path.GetFileName(SelectedProject)+"-Backup.zip" };
+        var dialog=new Microsoft.Win32.SaveFileDialog { Filter="ZIP-Sicherung (*.zip)|*.zip", FileName=Path.GetFileName(SelectedProject)+"-Backup.zip" };
         if(dialog.ShowDialog(this)!=true) return;
         System.IO.Compression.ZipFile.CreateFromDirectory(SelectedProject,dialog.FileName,true);
         status.Text="Sicherung exportiert: "+dialog.FileName;
@@ -176,7 +176,7 @@ public sealed class NOVADashboardWindow : Window
     }
     private void ImportCursor()
     {
-        var d=new OpenFileDialog { Filter="Bilddateien|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.ico|Alle Dateien|*.*", Multiselect=true };
+        var d=new Microsoft.Win32.OpenFileDialog { Filter="Bilddateien|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.ico|Alle Dateien|*.*", Multiselect=true };
         if(d.ShowDialog(this)!=true) return;
         var folder=Path.Combine(dataRoot,"Library"); Directory.CreateDirectory(folder);
         foreach(var file in d.FileNames) {
@@ -188,7 +188,7 @@ public sealed class NOVADashboardWindow : Window
     private void ExportCursor()
     {
         if(cursorList.SelectedItem is not CursorEntry entry || !File.Exists(entry.Path)) { status.Text="Bitte einen Cursor auswählen."; return; }
-        var d=new SaveFileDialog { FileName=Path.GetFileName(entry.Path), Filter="Alle Dateien|*.*" };
+        var d=new Microsoft.Win32.SaveFileDialog { FileName=Path.GetFileName(entry.Path), Filter="Alle Dateien|*.*" };
         if(d.ShowDialog(this)==true) { File.Copy(entry.Path,d.FileName,true); status.Text="Datei exportiert."; }
     }
     private void ShowPreview()
