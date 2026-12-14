@@ -1,0 +1,23 @@
+NOVA CURSORS – EXE OHNE LOKALE .NET-INSTALLATION ERSTELLEN
+
+WICHTIG
+Diese ZIP enthält den vollständigen Projektquellcode und einen automatischen Windows-Build über GitHub Actions. Die EXE liegt noch nicht in dieser ZIP, weil sie auf einem Windows-Buildsystem erstellt werden muss. Auf deinem PC musst du dafür kein .NET SDK installieren.
+
+SO ERSTELLST DU DIE FERTIGE WINDOWS-APP
+1. Öffne https://github.com und melde dich an.
+2. Erstelle ein neues Repository (z. B. NOVA-CURSORS-Windows). Du kannst es privat lassen.
+3. Entpacke diese ZIP auf deinem PC.
+4. Lade den INHALT des Ordners NOVA-CURSORS-Windows in das neue GitHub-Repository hoch. Wichtig: Die Datei .github/workflows/build-windows.yml muss ebenfalls hochgeladen werden. Falls .github nicht angezeigt wird, aktiviere im Datei-Dialog die Anzeige versteckter Dateien oder lade den Ordner mit GitHub Desktop hoch.
+5. Öffne im Repository den Reiter „Actions“.
+6. Wähle „NOVA CURSORS Windows Build“ und klicke auf „Run workflow“ (falls der Workflow nicht automatisch startet).
+7. Warte, bis der Ablauf grün mit „Success“ abgeschlossen ist.
+8. Öffne den abgeschlossenen Ablauf. Unten bei „Artifacts“ findest du „NOVA-CURSORS-Windows-x64“. Lade diese ZIP herunter und entpacke sie.
+9. Starte NOVA-CURSORS-Windows.exe per Doppelklick.
+
+Du brauchst auf deinem Windows-PC weder Visual Studio Code noch .NET SDK, um die fertige veröffentlichte App zu starten.
+
+HINWEISE
+- Der Build ist für Windows 64-Bit (x64).
+- Das Programm benötigt für die Cursoränderung Zugriff auf die Windows-Benutzer-Cursoreinstellungen.
+- Der Quellcode wurde in dieser Umgebung nicht auf Windows kompiliert oder getestet. Der GitHub-Build prüft, ob er kompiliert; falls er fehlschlägt, öffne den fehlgeschlagenen Ablauf und lies die Fehlermeldung.
+- Aktuell wird dasselbe ausgewählte Cursorbild für alle Cursorrollen verwendet.
