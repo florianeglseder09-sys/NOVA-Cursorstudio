@@ -721,17 +721,27 @@
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top">
                         <TextBlock Text="NOVA MUSIC PLAYER" Foreground="#C084FC" FontSize="17" FontWeight="Bold"/>
-                        <TextBlock Text="Deine Musik läuft unabhängig von Roblox im Hintergrund weiter." Foreground="#A995BD" FontSize="11" Margin="0,4,0,14"/>
+                        <TextBlock Text="Songs verwalten, löschen und doppelte Audiodateien automatisch erkennen." Foreground="#A995BD" FontSize="11" Margin="0,4,0,14"/>
                     </StackPanel>
                     <ListBox x:Name="MusicTrackList" Background="#0D0917" Foreground="#F7F0FF"
                              BorderBrush="#49316B" SelectionChanged="MusicTrackList_SelectionChanged">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel Margin="5,7">
-                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13"/>
-                                    <TextBlock Text="{Binding Artist}" Foreground="#BCA9CE" FontSize="10"/>
-                                    <TextBlock Text="{Binding FileStatus}" Foreground="#C084FC" FontSize="10"/>
-                                </StackPanel>
+                                <Grid Margin="5,7">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13"/>
+                                        <TextBlock Text="{Binding Artist}" Foreground="#BCA9CE" FontSize="10"/>
+                                        <TextBlock Text="{Binding FileStatus}" Foreground="#C084FC" FontSize="10"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="✕" ToolTip="Song aus der Playlist entfernen"
+                                            Click="MusicDelete_Click" Margin="8,0,2,0" Padding="9,5"
+                                            VerticalAlignment="Center" Background="#321827"
+                                            BorderBrush="#A64B72" Foreground="#FFC4D8"/>
+                                </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
