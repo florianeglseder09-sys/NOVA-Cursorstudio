@@ -39,17 +39,20 @@ internal sealed class DreamixKnowledgeStore
         }
     }
 
-    public void AddImageSample(string fileName, string imagePath, string features)
+    public void AddImageSample(string fileName, string storedPath, string analyzedFeatures)
     {
         lock (gate)
         {
+            data.ImageSamples ??= new List<DreamixImageSample>();
             data.ImageSamples.Add(new DreamixImageSample
             {
-                FileName = fileName, ImagePath = imagePath, Features = features,
+                FileName = fileName,
+                StoredPath = storedPath,
+                Features = analyzedFeatures,
                 AddedUtc = DateTime.UtcNow
             });
-            if (data.ImageSamples.Count > 300) data.ImageSamples.RemoveAt(0);
-            foreach (string token in features.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (data.ImageSamples.Count > 1000) data.ImageSamples.RemoveAt(0);
+            foreach (string token in analyzedFeatures.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 if (!data.PreferenceWeights.TryGetValue(token, out int weight)) weight = 0;
                 data.PreferenceWeights[token] = Math.Clamp(weight + 1, -20, 20);
@@ -89,7 +92,8 @@ internal sealed class DreamixKnowledgeStore
             var preferred = data.PreferenceWeights.Where(x => x.Value > 0).OrderByDescending(x => x.Value).Take(4)
                 .Select(x => x.Key).ToArray();
             string preferenceText = preferred.Length == 0 ? "Noch keine Stilvorlieben gelernt" : "Gelernt: " + string.Join(", ", preferred);
-            return $"Wissensdatenbank: {data.Facts.Count} Fakten · Lernbilder: {data.ImageSamples.Count} · Erfahrungen: {data.Experiences.Count} · {preferenceText}";
+            int imageCount = data.ImageSamples?.Count ?? 0;
+            return $"Wissensdatenbank: {data.Facts.Count} Fakten · Lernbilder: {imageCount} · Erfahrungen: {data.Experiences.Count} · {preferenceText}";
         }
     }
 
@@ -99,6 +103,10 @@ internal sealed class DreamixKnowledgeStore
         {
             if (!File.Exists(filePath)) return;
             data = JsonSerializer.Deserialize<DreamixKnowledgeData>(File.ReadAllText(filePath)) ?? new();
+            data.Facts ??= new List<DreamixFact>();
+            data.Experiences ??= new List<DreamixExperience>();
+            data.ImageSamples ??= new List<DreamixImageSample>();
+            data.PreferenceWeights ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         }
         catch { data = new(); }
     }
@@ -119,50 +127,122 @@ internal sealed class DreamixKnowledgeData
     public List<DreamixImageSample> ImageSamples { get; set; } = new();
     public Dictionary<string, int> PreferenceWeights { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
-internal sealed class DreamixImageSample { public string FileName { get; set; } = ""; public string ImagePath { get; set; } = ""; public string Features { get; set; } = ""; public DateTime AddedUtc { get; set; } }
 internal sealed class DreamixFact { public string Topic { get; set; } = ""; public string Text { get; set; } = ""; public DateTime AddedUtc { get; set; } }
 internal sealed class DreamixExperience { public string Prompt { get; set; } = ""; public string Style { get; set; } = ""; public string Features { get; set; } = ""; public int Rating { get; set; } public DateTime CreatedUtc { get; set; } }
+internal sealed class DreamixImageSample { public string FileName { get; set; } = ""; public string StoredPath { get; set; } = ""; public string Features { get; set; } = ""; public DateTime AddedUtc { get; set; } }
 
 internal sealed class DreamixResearchService
 {
     private static readonly HttpClient http = new() { Timeout = TimeSpan.FromSeconds(15) };
 
-    public async Task<IReadOnlyList<string>> ResearchAsync(string prompt, Action<string>? onSearch = null, Action<string>? onSelected = null)
+    public async Task<IReadOnlyList<string>> ResearchAsync(string prompt, Action<string>? report = null)
     {
-        string[] words = Regex.Matches(prompt.ToLowerInvariant(), @"[a-zäöüß]{4,}")
-            .Select(m => m.Value).Where(x => !StopWords.Contains(x)).Distinct().Take(3).ToArray();
-        if (words.Length == 0) return Array.Empty<string>();
         var facts = new List<string>();
-        foreach (string word in words)
+        string cleanPrompt = Regex.Replace(prompt.Trim(), @"\s+", " ");
+        report?.Invoke($"Motiv erkannt: {cleanPrompt}");
+
+        // Search the exact subject first. This prevents a name such as Evoli
+        // from being diluted into generic results about the Pokémon games.
+        string[] queries = BuildFocusedQueries(cleanPrompt);
+        foreach (string query in queries)
         {
-            onSearch?.Invoke($"Suche in Wikipedia nach: {word}");
+            report?.Invoke($"Suche gezielt nach: {query}");
             try
             {
-                string url = "https://de.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + Uri.EscapeDataString(word) + "&format=json&utf8=1&srlimit=2";
+                string url = "https://de.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + Uri.EscapeDataString(query) + "&format=json&utf8=1&srlimit=4";
                 using var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.UserAgent.ParseAdd("NOVA-DreamixAI/1.0 (local cursor design research)");
+                request.Headers.UserAgent.ParseAdd("NOVA-DreamixAI/1.1 (local cursor design research)");
                 using var response = await http.SendAsync(request);
-                if (!response.IsSuccessStatusCode) continue;
+                if (!response.IsSuccessStatusCode)
+                {
+                    report?.Invoke($"Recherchequelle antwortete mit HTTP {(int)response.StatusCode}.");
+                    continue;
+                }
                 using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-                if (!doc.RootElement.TryGetProperty("query", out var query) || !query.TryGetProperty("search", out var results)) continue;
+                if (!doc.RootElement.TryGetProperty("query", out var queryNode) || !queryNode.TryGetProperty("search", out var results)) continue;
                 foreach (var result in results.EnumerateArray())
                 {
                     string title = result.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "";
-                    string snippet = result.TryGetProperty("snippet", out var s) ? Regex.Replace(s.GetString() ?? "", "<.*?>", " ") : "";
+                    string snippet = result.TryGetProperty("snippet", out var sn) ? Regex.Replace(sn.GetString() ?? "", "<.*?>", " ") : "";
                     snippet = System.Net.WebUtility.HtmlDecode(snippet).Trim();
-                    if (title.Length > 0 && snippet.Length > 15)
+                    if (title.Length == 0 || snippet.Length < 8) continue;
+                    if (IsLikelyIrrelevantTitle(title, cleanPrompt))
                     {
-                        string selected = $"{title}: {snippet}";
-                        facts.Add(selected);
-                        onSelected?.Invoke(selected);
+                        report?.Invoke($"Übersprungen (passt nicht zum Motiv): {title}");
+                        continue;
+                    }
+                    string fact = $"{title}: {snippet}";
+                    if (!facts.Contains(fact, StringComparer.OrdinalIgnoreCase))
+                    {
+                        facts.Add(fact);
+                        report?.Invoke($"Übernommen: {title}");
                     }
                 }
             }
-            catch { /* Research is optional; generation remains available offline. */ }
+            catch (Exception ex)
+            {
+                report?.Invoke($"Quelle nicht erreichbar: {ex.Message}");
+            }
+            if (facts.Count >= 5) break;
         }
-        return facts.Distinct().Take(6).ToArray();
+
+        // A separate image-catalog search is logged as a visual reference lead.
+        // It does not silently pretend that a web image has already been traced.
+        string visualTerm = GetVisualSearchTerm(cleanPrompt);
+        report?.Invoke($"Prüfe zusätzlich visuelle Referenzen zu: {visualTerm}");
+        try
+        {
+            string commonsUrl = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" + Uri.EscapeDataString(visualTerm) + "&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json&utf8=1";
+            using var request = new HttpRequestMessage(HttpMethod.Get, commonsUrl);
+            request.Headers.UserAgent.ParseAdd("NOVA-DreamixAI/1.1 (local cursor design research)");
+            using var response = await http.SendAsync(request);
+            if (response.IsSuccessStatusCode)
+            {
+                using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+                if (doc.RootElement.TryGetProperty("query", out var q) && q.TryGetProperty("pages", out var pages))
+                {
+                    foreach (var page in pages.EnumerateObject())
+                    {
+                        string title = page.Value.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "";
+                        report?.Invoke("Visueller Referenztreffer: " + title);
+                        if (facts.Count < 6) facts.Add("Visuelle Referenz gefunden: " + title);
+                    }
+                }
+                else report?.Invoke("Keine passende freie Bildreferenz im Wikimedia-Commons-Katalog gefunden.");
+            }
+        }
+        catch (Exception ex) { report?.Invoke("Bildkatalog nicht erreichbar: " + ex.Message); }
+
+        if (facts.Count == 0) report?.Invoke("Keine passenden Fakten gefunden; Dreamix verwendet lokale Motivregeln.");
+        report?.Invoke($"Recherche abgeschlossen: {facts.Count} Hinweise gesammelt.");
+        return facts.Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToArray();
+    }
+
+    private static string[] BuildFocusedQueries(string prompt)
+    {
+        string normalized = prompt.Trim();
+        bool eevee = normalized.Contains("evoli", StringComparison.OrdinalIgnoreCase) || normalized.Contains("eevee", StringComparison.OrdinalIgnoreCase);
+        if (eevee)
+            return new[] { "Evoli Pokémon Aussehen Merkmale", "Evoli Pokémon Körper Ohren Schweif Fell", "Eevee Pokémon appearance" };
+
+        string subject = Regex.Replace(normalized, @"\b(cursor|mauszeiger|erstelle|erstellen|mache|mach|bitte|als|ein|eine|einen|der|die|das|mit|in|im|und)\b", "", RegexOptions.IgnoreCase).Trim();
+        if (subject.Length == 0) subject = normalized;
+        return new[] { subject + " Aussehen Merkmale", subject + " Form Silhouette", subject };
+    }
+
+    private static string GetVisualSearchTerm(string prompt)
+    {
+        if (prompt.Contains("evoli", StringComparison.OrdinalIgnoreCase) || prompt.Contains("eevee", StringComparison.OrdinalIgnoreCase)) return "Eevee Pokémon character";
+        return prompt.Trim() + " visual reference";
+    }
+
+    private static bool IsLikelyIrrelevantTitle(string title, string prompt)
+    {
+        if (prompt.Contains("evoli", StringComparison.OrdinalIgnoreCase) || prompt.Contains("eevee", StringComparison.OrdinalIgnoreCase))
+            return title.Contains("Let's Go", StringComparison.OrdinalIgnoreCase) || title.Contains("Spiel", StringComparison.OrdinalIgnoreCase) || title.Contains("Nintendo", StringComparison.OrdinalIgnoreCase);
+        return false;
     }
 
     private static readonly HashSet<string> StopWords = new(StringComparer.OrdinalIgnoreCase)
-    { "einen", "eine", "einem", "einer", "eines", "erstelle", "cursor", "mauszeiger", "modern", "soll", "sein", "mit", "und", "oder", "der", "die", "das", "den", "dem", "des", "ein", "auf", "für", "von", "aus", "the", "this", "that", "with", "into", "make", "create" };
+    { "einen", "eine", "einem", "einer", "eines", "erstelle", "cursor", "mauszeiger", "modern", "soll", "sein", "mit", "und", "oder", "der", "die", "das", "den", "dem", "des", "ein", "auf", "für", "von", "aus", "the", "this", "that", "with", "into", "make", "create", "aussehen", "merkmale", "körper", "ohren", "schweif", "fell", "visual", "reference" };
 }
