@@ -2,8 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
-using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
@@ -12,9 +13,10 @@ using System.Windows.Media.Imaging;
 namespace NOVACursors;
 
 /// <summary>
-/// Retrieves openly licensed raster images from Wikimedia Commons and prepares
-/// a transparent 512x512 PNG. Background removal is an edge-colour heuristic,
-/// not a neural segmentation model; it works best with plain backgrounds.
+/// Searches Google Images and downloads an accessible image result for local
+/// cursor preparation. Google does not provide a free public image-download API;
+/// parsing its results page is best-effort and may stop working if Google changes it.
+/// Image rights are not verified by Google Images.
 /// </summary>
 internal sealed class DreamixInternetImageService
 {
@@ -23,7 +25,9 @@ internal sealed class DreamixInternetImageService
     private static HttpClient CreateClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(35) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("NOVA-Cursorstudio-Dreamix/1.0 (Wikimedia Commons image search)");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36");
+        client.DefaultRequestHeaders.Accept.ParseAdd("text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8");
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd("de-DE,de;q=0.9,en;q=0.8");
         return client;
     }
 
@@ -33,98 +37,97 @@ internal sealed class DreamixInternetImageService
         string query = CleanQuery(prompt);
         if (query.Length < 2) throw new InvalidOperationException("Bitte gib ein konkretes Motiv für die Bildersuche ein.");
 
-        report?.Invoke($"Suche nach frei lizenzierten Bildern zu „{query}“ auf Wikimedia Commons …");
-        string api = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch="
-            + Uri.EscapeDataString("filetype:bitmap " + query)
-            + "&prop=imageinfo&iiprop=url%7Cextmetadata&iiurlwidth=1200&format=json&formatversion=2";
+        string searchUrl = "https://www.google.com/search?tbm=isch&hl=de&q=" + Uri.EscapeDataString(query);
+        report?.Invoke($"Suche bei Google Bilder nach „{query}“ …");
 
-        using JsonDocument doc = JsonDocument.Parse(await Http.GetStringAsync(api));
-        if (!doc.RootElement.TryGetProperty("query", out JsonElement queryNode)
-            || !queryNode.TryGetProperty("pages", out JsonElement pages)
-            || pages.ValueKind != JsonValueKind.Array)
-            throw new InvalidOperationException("Wikimedia Commons hat keine passenden Bilddateien gefunden.");
-
-        var candidates = new List<(string Title, string Url, string License, string Artist, string Credit, string PageUrl)>();
-        foreach (JsonElement page in pages.EnumerateArray())
+        string html;
+        try { html = await Http.GetStringAsync(searchUrl); }
+        catch (HttpRequestException ex)
         {
-            if (!page.TryGetProperty("imageinfo", out JsonElement infoArray) || infoArray.GetArrayLength() == 0) continue;
-            JsonElement info = infoArray[0];
-            string url = GetString(info, "thumburl") ?? GetString(info, "url") ?? "";
-            if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) continue;
-            JsonElement metadata = info.TryGetProperty("extmetadata", out var meta) ? meta : default;
-            string license = MetadataValue(metadata, "LicenseShortName");
-            if (!IsReusableLicense(license)) continue;
-            string title = GetString(page, "title") ?? "Wikimedia Commons image";
-            string artist = MetadataValue(metadata, "Artist");
-            string credit = MetadataValue(metadata, "Credit");
-            string pageUrl = MetadataValue(metadata, "URL");
-            if (string.IsNullOrWhiteSpace(pageUrl)) pageUrl = "https://commons.wikimedia.org/wiki/" + Uri.EscapeDataString(title.Replace(' ', '_'));
-            candidates.Add((title, url, license, StripHtml(artist), StripHtml(credit), pageUrl));
+            throw new InvalidOperationException("Google Bilder konnte nicht erreicht werden. Bitte prüfe deine Internetverbindung oder öffne die Bildersuche später erneut.", ex);
+        }
+
+        var candidates = new List<string>();
+        // Google commonly places preview images in img src/data-src attributes.
+        foreach (Match match in Regex.Matches(html, "<(?:img)\\b[^>]*(?:src|data-src)=[\\\"'](https?://[^\\\"']+)[\\\"']", RegexOptions.IgnoreCase))
+        {
+            string url = WebUtility.HtmlDecode(match.Groups[1].Value).Replace("\\u003d", "=").Replace("\\u0026", "&");
+            if ((url.Contains("gstatic.com", StringComparison.OrdinalIgnoreCase) || url.Contains("googleusercontent.com", StringComparison.OrdinalIgnoreCase))
+                && !candidates.Contains(url, StringComparer.OrdinalIgnoreCase)) candidates.Add(url);
+        }
+
+        // Some result-page variants encode image URLs in JSON rather than img tags.
+        if (candidates.Count == 0)
+        {
+            foreach (Match match in Regex.Matches(html, "https?:\\\\?/\\\\?/[^\\\"\\\\\\s<>]+", RegexOptions.IgnoreCase))
+            {
+                string url = WebUtility.HtmlDecode(match.Value).Replace("\\\\/", "/").Replace("\\u003d", "=").Replace("\\u0026", "&");
+                if ((url.Contains("gstatic.com/images", StringComparison.OrdinalIgnoreCase) || url.Contains("googleusercontent.com", StringComparison.OrdinalIgnoreCase))
+                    && !candidates.Contains(url, StringComparer.OrdinalIgnoreCase)) candidates.Add(url);
+            }
         }
 
         if (candidates.Count == 0)
-            throw new InvalidOperationException("Es wurde kein passendes Bild mit einer unterstützten freien Lizenz (CC0, Public Domain, CC BY oder CC BY-SA) gefunden.");
+            throw new InvalidOperationException("Google Bilder hat keine direkt ladbaren Vorschaubilder geliefert. Öffne die Google-Bildersuche im Browser und versuche es erneut.");
 
-        // Prefer filenames that contain more of the user's subject words.
-        string[] words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var selected = candidates.OrderByDescending(c => words.Count(w => c.Title.Contains(w, StringComparison.OrdinalIgnoreCase))).First();
-        report?.Invoke($"Bild gefunden: {selected.Title}");
-        report?.Invoke($"Lizenz geprüft: {selected.License}. Bild wird heruntergeladen …");
+        report?.Invoke($"Google Bilder: {candidates.Count} mögliche Bildtreffer gefunden. Lade einen Treffer …");
+        string sourcePath = Path.Combine(outputFolder, "Dreamix-Google-Quelle-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".img");
+        bool downloaded = false;
+        string selectedImageUrl = "";
+        foreach (string candidate in candidates.Take(12))
+        {
+            try
+            {
+                byte[] bytes = await Http.GetByteArrayAsync(candidate);
+                if (bytes.Length < 1024) continue;
+                await File.WriteAllBytesAsync(sourcePath, bytes);
+                if (CanDecode(sourcePath)) { downloaded = true; selectedImageUrl = candidate; break; }
+            }
+            catch { /* Try the next Google preview result. */ }
+        }
+        if (!downloaded)
+        {
+            if (File.Exists(sourcePath)) File.Delete(sourcePath);
+            throw new InvalidOperationException("Die gefundenen Google-Bildtreffer konnten nicht als Bild geladen werden. Bitte versuche einen anderen Suchbegriff.");
+        }
 
-        byte[] bytes = await Http.GetByteArrayAsync(selected.Url);
-        string sourcePath = Path.Combine(outputFolder, "Dreamix-Quelle-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + GetSafeExtension(selected.Url));
-        await File.WriteAllBytesAsync(sourcePath, bytes);
-        report?.Invoke("Hintergrund wird anhand der Randfarben entfernt und das Motiv auf 512 × 512 angepasst …");
-
-        string outputPath = Path.Combine(outputFolder, "Dreamix-Internet-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png");
+        report?.Invoke("Bild geladen. Hintergrund wird lokal bearbeitet und das Motiv auf 512 × 512 angepasst …");
+        string outputPath = Path.Combine(outputFolder, "Dreamix-Google-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png");
         RemoveFlatBackgroundAndFit(sourcePath, outputPath);
         string attributionPath = Path.ChangeExtension(outputPath, ".source.txt");
         await File.WriteAllTextAsync(attributionPath,
-            "Quelle: " + selected.Title + Environment.NewLine +
-            "Urheber: " + (string.IsNullOrWhiteSpace(selected.Artist) ? "Angabe fehlt in den Metadaten" : selected.Artist) + Environment.NewLine +
-            "Lizenz: " + selected.License + Environment.NewLine +
-            "Quellseite: " + selected.PageUrl + Environment.NewLine +
-            "Hinweis: Der Hintergrund wurde lokal algorithmisch entfernt; Kanten können Nacharbeit benötigen." + Environment.NewLine);
+            "Bildersuche: Google Bilder" + Environment.NewLine +
+            "Suchbegriff: " + query + Environment.NewLine +
+            "Suchseite: " + searchUrl + Environment.NewLine +
+            "Direkte Bildquelle: " + selectedImageUrl + Environment.NewLine +
+            "WICHTIG: Google Bilder prüft keine Nutzungsrechte. Vor Veröffentlichung oder Weitergabe müssen Urheber und Lizenz beim ursprünglichen Anbieter geprüft werden." + Environment.NewLine +
+            "Hinweis: Der Hintergrund wurde lokal anhand der Randfarben algorithmisch entfernt; Kanten können Nacharbeit benötigen." + Environment.NewLine);
 
-        return new DreamixInternetImageResult(outputPath, selected.Title, selected.License, selected.PageUrl, attributionPath);
+        return new DreamixInternetImageResult(outputPath, "Google Bilder – " + query, "Nicht geprüft – Nutzungsrechte beim Originalanbieter prüfen", searchUrl, attributionPath);
+    }
+
+    private static bool CanDecode(string path)
+    {
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.UriSource = new Uri(Path.GetFullPath(path));
+            bitmap.EndInit();
+            bitmap.Freeze();
+            return bitmap.PixelWidth > 0 && bitmap.PixelHeight > 0;
+        }
+        catch { return false; }
     }
 
     private static string CleanQuery(string prompt)
     {
         string value = prompt.Trim();
         string[] remove = { "cursor", "mauszeiger", "hintergrund transparent", "freigestellt", "png", "bild", "bilder" };
-        foreach (string word in remove) value = System.Text.RegularExpressions.Regex.Replace(value, @"\b" + System.Text.RegularExpressions.Regex.Escape(word) + @"\b", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        value = System.Text.RegularExpressions.Regex.Replace(value, @"\s+", " ").Trim(' ', ',', '.', ';');
+        foreach (string word in remove) value = Regex.Replace(value, @"\b" + Regex.Escape(word) + @"\b", " ", RegexOptions.IgnoreCase);
+        value = Regex.Replace(value, @"\s+", " ").Trim(' ', ',', '.', ';');
         return value.Length > 100 ? value[..100] : value;
-    }
-
-    private static bool IsReusableLicense(string license)
-    {
-        string value = license.ToLowerInvariant();
-        return value.Contains("cc0") || value.Contains("public domain") || value.Contains("gemeinfrei")
-            || value.Contains("cc by") || value.Contains("cc-by") || value.Contains("cc by-sa") || value.Contains("cc-by-sa");
-    }
-
-    private static string MetadataValue(JsonElement metadata, string key)
-    {
-        if (metadata.ValueKind != JsonValueKind.Object || !metadata.TryGetProperty(key, out var item)) return "";
-        string value = item.ValueKind == JsonValueKind.Object && item.TryGetProperty("value", out var v) ? v.GetString() ?? "" : item.ToString();
-        return value.Trim();
-    }
-
-    private static string? GetString(JsonElement element, string key)
-        => element.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
-
-    private static string StripHtml(string value)
-    {
-        string clean = System.Text.RegularExpressions.Regex.Replace(value, "<.*?>", " ");
-        return System.Net.WebUtility.HtmlDecode(clean).Trim();
-    }
-
-    private static string GetSafeExtension(string url)
-    {
-        string extension = Path.GetExtension(new Uri(url).AbsolutePath).ToLowerInvariant();
-        return extension is ".png" or ".jpg" or ".jpeg" or ".webp" ? extension : ".img";
     }
 
     private static void RemoveFlatBackgroundAndFit(string sourcePath, string outputPath)
@@ -151,7 +154,6 @@ internal sealed class DreamixInternetImageService
         }
         int bgB = (int)(bb / samples), bgG = (int)(gg / samples), bgR = (int)(rr / samples);
 
-        // Flood-fill only edge-connected pixels close to the estimated background colour.
         bool[] visited = new bool[width * height];
         int[] queue = new int[width * height]; int head = 0, tail = 0;
         void Enqueue(int x, int y)
@@ -161,11 +163,7 @@ internal sealed class DreamixInternetImageService
             if (visited[p]) return;
             int i = p * 4;
             int distance = Math.Abs(pixels[i] - bgB) + Math.Abs(pixels[i + 1] - bgG) + Math.Abs(pixels[i + 2] - bgR);
-            if (pixels[i + 3] == 0 || distance <= 72)
-            {
-                visited[p] = true;
-                queue[tail++] = p;
-            }
+            if (pixels[i + 3] == 0 || distance <= 72) { visited[p] = true; queue[tail++] = p; }
         }
         for (int x = 0; x < width; x += sampleStep) { Enqueue(x, 0); Enqueue(x, height - 1); }
         for (int y = 0; y < height; y += sampleStep) { Enqueue(0, y); Enqueue(width - 1, y); }
@@ -182,9 +180,7 @@ internal sealed class DreamixInternetImageService
         double drawWidth = width * scale, drawHeight = height * scale;
         var visual = new DrawingVisual();
         using (DrawingContext dc = visual.RenderOpen())
-        {
             dc.DrawImage(transparent, new Rect((512 - drawWidth) / 2, (512 - drawHeight) / 2, drawWidth, drawHeight));
-        }
         var render = new RenderTargetBitmap(512, 512, 96, 96, PixelFormats.Pbgra32);
         render.Render(visual);
         PngBitmapEncoder encoder = new();
