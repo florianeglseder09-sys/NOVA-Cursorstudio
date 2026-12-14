@@ -117,7 +117,7 @@ internal sealed class DreamixInternetImageService
             throw new InvalidOperationException($"Es wurden {candidates.Count} Treffer gefunden, aber kein verwendbares Bild ließ sich laden.");
 
         report?.Invoke($"{candidates.Count} Treffer gesammelt, {checkedImages} Bilder erfolgreich geprüft. Das technisch beste Bild wird lokal verarbeitet …");
-        string searchUrl = "https://www.google.com/search?tbm=isch&hl=de&q=" + Uri.EscapeDataString(query);
+        string googleSearchPageUrl = "https://www.google.com/search?tbm=isch&hl=de&q=" + Uri.EscapeDataString(query);
         report?.Invoke("Bild geladen. Hintergrund wird lokal bearbeitet und das Motiv auf 512 × 512 angepasst …");
         string outputPath = Path.Combine(outputFolder, "Dreamix-Google-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".png");
         RemoveFlatBackgroundAndFit(sourcePath, outputPath);
@@ -125,13 +125,13 @@ internal sealed class DreamixInternetImageService
         await File.WriteAllTextAsync(attributionPath,
             "Bildersuche: Google Bilder" + Environment.NewLine +
             "Suchbegriff: " + query + Environment.NewLine +
-            "Suchseite: " + searchUrl + Environment.NewLine +
+            "Suchseite: " + googleSearchPageUrl + Environment.NewLine +
             "Direkte Bildquelle: " + selectedImageUrl + Environment.NewLine +
              "Nutzungsmodus: Ausschließlich private lokale Nutzung durch den Projektinhaber." + Environment.NewLine +
             "Lizenzprüfung: Für diesen privaten Workflow wird kein Lizenzfilter angewendet. Das ist keine allgemeine Nutzungserlaubnis; keine Veröffentlichung oder Weitergabe." + Environment.NewLine +
             "Hinweis: Der Hintergrund wurde lokal anhand der Randfarben algorithmisch entfernt; Kanten können Nacharbeit benötigen." + Environment.NewLine);
 
-        return new DreamixInternetImageResult(outputPath, "Google Bilder – " + query, "Privatmodus – Lizenz nicht geprüft", searchUrl, attributionPath);
+        return new DreamixInternetImageResult(outputPath, "Google Bilder – " + query, "Privatmodus – Lizenz nicht geprüft", googleSearchPageUrl, attributionPath);
     }
 
     private static void AddGoogleImageUrls(string html, List<string> candidates)
