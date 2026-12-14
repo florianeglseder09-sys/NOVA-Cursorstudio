@@ -376,7 +376,7 @@ public partial class MainWindow
         if (EditorCursorBox?.SelectedItem is CursorDesign design)
             EditCursorInEditor(design);
         else
-            WpfWpfMessageBox.Show("Wähle zuerst einen Cursor in der Dropdownliste aus.", "NOVA CURSORS");
+            WpfMessageBox.Show("Wähle zuerst einen Cursor in der Dropdownliste aus.", "NOVA CURSORS");
     }
 
     private void EditorCursorBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -390,7 +390,7 @@ public partial class MainWindow
     {
         if (design.IsWindowsDefault || !File.Exists(design.ImagePath))
         {
-            WpfWpfMessageBox.Show("Dieser Cursor kann nicht im Editor geöffnet werden.", "NOVA CURSORS");
+            WpfMessageBox.Show("Dieser Cursor kann nicht im Editor geöffnet werden.", "NOVA CURSORS");
             return;
         }
 
@@ -782,7 +782,7 @@ public partial class MainWindow
                 Width = markerSize,
                 Height = markerSize,
                 Fill = new SolidColorBrush(GetEditorStrokeColor()),
-                Stroke = WpfWpfBrushes.White,
+                Stroke = WpfBrushes.White,
                 StrokeThickness = 1,
                 IsHitTestVisible = false
             };
@@ -1012,7 +1012,7 @@ public partial class MainWindow
         {
             var handle = new System.Windows.Shapes.Rectangle
             {
-                Width = 7, Height = 7, Fill = WpfWpfBrushes.White,
+                Width = 7, Height = 7, Fill = WpfBrushes.White,
                 Stroke = new SolidColorBrush(WpfColor.FromRgb(168, 85, 247)),
                 StrokeThickness = 1, IsHitTestVisible = false
             };
@@ -1757,7 +1757,7 @@ public partial class MainWindow
             CustomCanvasSizeBox.Text,
             out int size))
         {
-            WpfWpfMessageBox.Show(
+            WpfMessageBox.Show(
                 "Bitte gib eine gültige Zahl ein.",
                 "NOVA CURSORS");
 
@@ -1882,7 +1882,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            WpfWpfMessageBox.Show(
+            WpfMessageBox.Show(
                 "Das Bild konnte nicht importiert werden:\n" + ex.Message,
                 "NOVA CURSORS",
                 MessageBoxButton.OK,
@@ -1898,7 +1898,7 @@ public partial class MainWindow
         object sender,
         RoutedEventArgs e)
     {
-        MessageBoxResult result = WpfWpfMessageBox.Show(
+        MessageBoxResult result = WpfMessageBox.Show(
             "Möchtest du wirklich die gesamte Zeichenfläche löschen?",
             "Zeichenfläche löschen",
             MessageBoxButton.YesNo,
@@ -1962,7 +1962,7 @@ public partial class MainWindow
         }
         catch
         {
-            WpfWpfMessageBox.Show(
+            WpfMessageBox.Show(
                 "Diese Farbe konnte nicht geladen werden.",
                 "NOVA CURSORS");
         }
@@ -1976,7 +1976,7 @@ public partial class MainWindow
             !byte.TryParse(GreenBox.Text, out byte green) ||
             !byte.TryParse(BlueBox.Text, out byte blue))
         {
-            WpfWpfMessageBox.Show(
+            WpfMessageBox.Show(
                 "Bitte gib für Rot, Grün und Blau jeweils einen Wert von 0 bis 255 ein.",
                 "NOVA CURSORS");
 
@@ -2009,7 +2009,7 @@ public partial class MainWindow
         if (!int.TryParse(CursorReferenceSizeBox.Text, out int cursorSize) ||
             cursorSize < 32 || cursorSize > 256)
         {
-            WpfWpfMessageBox.Show(
+            WpfMessageBox.Show(
                 "Bitte gib eine Cursorgröße zwischen 32 und 256 Pixeln ein.",
                 "NOVA CURSORS");
             return;
@@ -2065,7 +2065,7 @@ public partial class MainWindow
             int height = Math.Clamp((int)Math.Round(DrawingCanvas.Height), MinimumCanvasSize, MaximumCanvasSize);
             if (!int.TryParse(CursorReferenceSizeBox.Text, out int outputSize) || outputSize < 32 || outputSize > 256)
             {
-                WpfWpfMessageBox.Show("Bitte gib eine Cursorgröße zwischen 32 und 256 Pixeln ein.", "NOVA CURSORS");
+                WpfMessageBox.Show("Bitte gib eine Cursorgröße zwischen 32 und 256 Pixeln ein.", "NOVA CURSORS");
                 return;
             }
 
@@ -2122,11 +2122,11 @@ public partial class MainWindow
             RefreshEditorCursorBox(design.Id);
             Choose(design);
             ShowSelection_Click(sender, e);
-            WpfWpfMessageBox.Show("Cursor wurde gespeichert.", "NOVA CURSORS");
+            WpfMessageBox.Show("Cursor wurde gespeichert.", "NOVA CURSORS");
         }
         catch (Exception ex)
         {
-            WpfWpfMessageBox.Show("Das Design konnte nicht gespeichert werden:\n" + ex.Message, "NOVA CURSORS", MessageBoxButton.OK, MessageBoxImage.Error);
+            WpfMessageBox.Show("Das Design konnte nicht gespeichert werden:\n" + ex.Message, "NOVA CURSORS", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
