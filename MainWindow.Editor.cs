@@ -767,6 +767,7 @@ public partial class MainWindow
                 StrokeEndLineCap = PenLineCap.Round,
                 IsHitTestVisible = false
             };
+            ApplyBrushStyle(linePreview);
             DrawingCanvas.Children.Add(linePreview);
         }
 
@@ -1311,6 +1312,7 @@ public partial class MainWindow
                     Points = new PointCollection(),
                     IsHitTestVisible = false
                 };
+                ApplyBrushStyle(currentStroke);
                 ActiveLayer.Children.Add(currentStroke);
             }
 
@@ -1368,6 +1370,7 @@ public partial class MainWindow
             Points = new PointCollection { position },
             IsHitTestVisible = false
         };
+        ApplyBrushStyle(currentStroke);
         ActiveLayer.Children.Add(currentStroke);
         mirrorStroke = null;
         if (SymmetryCheckBox?.IsChecked == true)
@@ -1382,6 +1385,7 @@ public partial class MainWindow
                 Points = new PointCollection { new System.Windows.Point(DrawingCanvas.Width - position.X, position.Y) },
                 IsHitTestVisible = false
             };
+            ApplyBrushStyle(mirrorStroke);
             ActiveLayer.Children.Add(mirrorStroke);
         }
         DrawingCanvas.CaptureMouse();
@@ -2125,10 +2129,41 @@ public partial class MainWindow
 
     private Polyline? mirrorStroke;
 
-    private System.Windows.Media.Color GetEditorStrokeColor()
+    private void ApplyBrushStyle(Polyline stroke)
+    {
+        string type = (BrushTypeCombo?.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Round";
+        double hardness = Math.Clamp(BrushHardnessSlider?.Value ?? 100, 0, 100);
+        stroke.StrokeStartLineCap = type == "Square" ? PenLineCap.Square : PenLineCap.Round;
+        stroke.StrokeEndLineCap = stroke.StrokeStartLineCap;
+        stroke.StrokeLineJoin = type == "Square" ? PenLineJoin.Bevel : PenLineJoin.Round;
+        if (type == "Pencil")
+        {
+            stroke.StrokeThickness = Math.Max(1, stroke.StrokeThickness * 0.65);
+            stroke.Opacity = 0.88;
+        }
+        else if (type == "Airbrush")
+        {
+            stroke.Opacity = 0.48;
+            stroke.Effect = new System.Windows.Media.Effects.BlurEffect
+            {
+                Radius = Math.Max(2, (100 - hardness) / 9.0),
+                KernelType = System.Windows.Media.Effects.KernelType.Gaussian
+            };
+        }
+        else if (hardness < 100)
+        {
+            stroke.Effect = new System.Windows.Media.Effects.BlurEffect
+            {
+                Radius = (100 - hardness) / 35.0,
+                KernelType = System.Windows.Media.Effects.KernelType.Gaussian
+            };
+        }
+    }
+
+    private Color GetEditorStrokeColor()
     {
         double opacity = Math.Clamp(BrushOpacitySlider?.Value ?? 100, 5, 100) / 100.0;
-        return System.Windows.Media.Color.FromArgb((byte)Math.Round(currentColor.A * opacity),
+        return Color.FromArgb((byte)Math.Round(currentColor.A * opacity),
             currentColor.R, currentColor.G, currentColor.B);
     }
 
@@ -2152,7 +2187,7 @@ public partial class MainWindow
             bitmap.CopyPixels(new Int32Rect(x, y, 1, 1), pixel, 4, 0);
             byte a = pixel[3];
             if (a == 0) return;
-            currentColor = System.Windows.Media.Color.FromArgb(a,
+            currentColor = Color.FromArgb(a,
                 (byte)Math.Clamp(pixel[2] * 255 / a, 0, 255),
                 (byte)Math.Clamp(pixel[1] * 255 / a, 0, 255),
                 (byte)Math.Clamp(pixel[0] * 255 / a, 0, 255));
@@ -2161,7 +2196,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            System.Windows.MessageBox.Show($"Die Farbe konnte nicht übernommen werden: {ex.Message}",
+            MessageBox.Show($"Die Farbe konnte nicht übernommen werden: {ex.Message}",
                 "NOVA Cursorstudio", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -2179,13 +2214,13 @@ public partial class MainWindow
         if (PaletteGrid == null) return;
         string hex = currentColor.ToString();
         foreach (var child in PaletteGrid.Children)
-            if (child is System.Windows.Controls.Button existing && string.Equals(existing.Tag?.ToString(), hex, StringComparison.OrdinalIgnoreCase))
+            if (child is Button existing && string.Equals(existing.Tag?.ToString(), hex, StringComparison.OrdinalIgnoreCase))
                 return;
-        var button = new System.Windows.Controls.Button
+        var button = new Button
         {
             Content = " ", Tag = hex,
             Background = new SolidColorBrush(currentColor),
-            BorderBrush = System.Windows.Media.Brushes.White, BorderThickness = new Thickness(1),
+            BorderBrush = Brushes.White, BorderThickness = new Thickness(1),
             Margin = new Thickness(2), Height = 25,
             ToolTip = $"Gespeicherte Farbe {hex}"
         };
@@ -2204,8 +2239,8 @@ public partial class MainWindow
             MappingMode = BrushMappingMode.RelativeToBoundingBox
         };
         gradient.GradientStops.Add(new GradientStop(GetEditorStrokeColor(), 0));
-        gradient.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(0, currentColor.R, currentColor.G, currentColor.B), 1));
-        var rectangle = new System.Windows.Shapes.Rectangle
+        gradient.GradientStops.Add(new GradientStop(Color.FromArgb(0, currentColor.R, currentColor.G, currentColor.B), 1));
+        var rectangle = new Rectangle
         {
             Width = DrawingCanvas.Width, Height = DrawingCanvas.Height,
             Fill = gradient, IsHitTestVisible = false
@@ -2222,7 +2257,7 @@ public partial class MainWindow
             int height = Math.Clamp((int)Math.Round(DrawingCanvas.Height), 1, MaximumCanvasSize);
             var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
             bitmap.Render(DrawingCanvas);
-            var dialog = new Microsoft.Win32.SaveFileDialog
+            var dialog = new SaveFileDialog
             {
                 Title = "Cursor-Design als PNG exportieren",
                 Filter = "PNG-Bild (*.png)|*.png",
@@ -2239,7 +2274,7 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            System.Windows.MessageBox.Show($"Der PNG-Export ist fehlgeschlagen: {ex.Message}",
+            MessageBox.Show($"Der PNG-Export ist fehlgeschlagen: {ex.Message}",
                 "NOVA Cursorstudio", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -2268,12 +2303,12 @@ public partial class MainWindow
             Title = "Ebene umbenennen", Width = 330, Height = 145,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Owner = this, ResizeMode = ResizeMode.NoResize,
-            Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(23, 16, 39)),
-            Foreground = System.Windows.Media.Brushes.White
+            Background = new SolidColorBrush(Color.FromRgb(23, 16, 39)),
+            Foreground = Brushes.White
         };
         var panel = new StackPanel { Margin = new Thickness(14) };
-        var input = new System.Windows.Controls.TextBox { Text = editorLayers[activeLayerIndex].Name, Margin = new Thickness(0, 0, 0, 10), Padding = new Thickness(6) };
-        var ok = new System.Windows.Controls.Button { Content = "Übernehmen", IsDefault = true, Padding = new Thickness(8) };
+        var input = new TextBox { Text = editorLayers[activeLayerIndex].Name, Margin = new Thickness(0, 0, 0, 10), Padding = new Thickness(6) };
+        var ok = new Button { Content = "Übernehmen", IsDefault = true, Padding = new Thickness(8) };
         ok.Click += (_, _) => { if (!string.IsNullOrWhiteSpace(input.Text)) { editorLayers[activeLayerIndex].Name = input.Text.Trim(); UpdateLayerDisplay(); dialog.DialogResult = true; dialog.Close(); } };
         panel.Children.Add(input); panel.Children.Add(ok); dialog.Content = panel;
         dialog.ShowDialog();
@@ -2291,7 +2326,7 @@ public partial class MainWindow
         source.Surface.Visibility = Visibility.Visible;
         bitmap.Render(source.Surface);
         source.Surface.Visibility = oldVisibility;
-        var image = new System.Windows.Controls.Image { Source = bitmap, Width = DrawingCanvas.Width, Height = DrawingCanvas.Height, Stretch = Stretch.Fill, IsHitTestVisible = false };
+        var image = new Image { Source = bitmap, Width = DrawingCanvas.Width, Height = DrawingCanvas.Height, Stretch = Stretch.Fill, IsHitTestVisible = false };
         AddLayerSurface(source.Name + " Kopie");
         activeLayerIndex = editorLayers.Count - 1;
         ActiveLayer.Children.Add(image);
