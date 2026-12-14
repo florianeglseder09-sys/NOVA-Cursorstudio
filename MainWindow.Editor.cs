@@ -1570,10 +1570,12 @@ public partial class MainWindow
         if (seedX < 0 || seedY < 0 || seedX >= width || seedY >= height)
             return;
 
-        // Die aktive Ebene wird gerendert, damit Linien, Bilder und bereits vorhandene
-        // Inhalte als Begrenzungen für die Bereichsfüllung erkannt werden.
+        // Für die Erkennung wird das sichtbare Gesamtbild gerendert, nicht nur
+        // die aktive Ebene. So können Konturen auf einer anderen sichtbaren
+        // Ebene den Füllbereich ebenfalls begrenzen. Die Füllung selbst wird
+        // anschließend weiterhin ausschließlich auf der aktiven Ebene abgelegt.
         var rendered = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
-        rendered.Render(ActiveLayer);
+        rendered.Render(DrawingCanvas);
 
         int stride = width * 4;
         byte[] sourcePixels = new byte[stride * height];
