@@ -303,6 +303,7 @@ public partial class MainWindow
         MusicView.Visibility = Visibility.Collapsed;
         CursorAnimationView.Visibility = Visibility.Collapsed;
         ClickLabView.Visibility = Visibility.Collapsed;
+        DreamixAIView.Visibility = Visibility.Collapsed;
         ClickLabTabButton.Background = new SolidColorBrush(WpfColor.FromRgb(40, 24, 63));
         CursorAnimationTabButton.Background = new SolidColorBrush(WpfColor.FromRgb(40, 24, 63));
         ApplyButton.Visibility = Visibility.Visible;
@@ -325,6 +326,7 @@ public partial class MainWindow
         MusicView.Visibility = Visibility.Collapsed;
         CursorAnimationView.Visibility = Visibility.Collapsed;
         ClickLabView.Visibility = Visibility.Collapsed;
+        DreamixAIView.Visibility = Visibility.Collapsed;
         ClickLabTabButton.Background = new SolidColorBrush(WpfColor.FromRgb(40, 24, 63));
         CursorAnimationTabButton.Background = new SolidColorBrush(WpfColor.FromRgb(40, 24, 63));
         ApplyButton.Visibility = Visibility.Visible;
