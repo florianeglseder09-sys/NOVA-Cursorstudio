@@ -67,21 +67,32 @@ public partial class MainWindow
 
         try
         {
-            // Research is optional and never blocks local creation when the network is unavailable.
+            // Offline-first: network access is disabled unless the user explicitly opts in.
             DreamixResearchLogList.Items.Clear();
-            var facts = await dreamixResearch.ResearchAsync(description, message =>
+            IReadOnlyList<string> facts = Array.Empty<string>();
+            if (DreamixOnlineResearchCheckBox.IsChecked == true)
             {
-                Dispatcher.Invoke(() =>
+                DreamixResearchLogList.Items.Add(DateTime.Now.ToString("HH:mm:ss") + "  Optionale Online-Recherche gestartet …");
+                facts = await dreamixResearch.ResearchAsync(description, message =>
                 {
-                    DreamixResearchLogList.Items.Add(DateTime.Now.ToString("HH:mm:ss") + "  " + message);
-                    if (DreamixResearchLogList.Items.Count > 80) DreamixResearchLogList.Items.RemoveAt(0);
-                    DreamixResearchLogList.ScrollIntoView(DreamixResearchLogList.Items[DreamixResearchLogList.Items.Count - 1]);
+                    Dispatcher.Invoke(() =>
+                    {
+                        DreamixResearchLogList.Items.Add(DateTime.Now.ToString("HH:mm:ss") + "  " + message);
+                        if (DreamixResearchLogList.Items.Count > 80) DreamixResearchLogList.Items.RemoveAt(0);
+                        DreamixResearchLogList.ScrollIntoView(DreamixResearchLogList.Items[DreamixResearchLogList.Items.Count - 1]);
+                    });
                 });
-            });
-            Knowledge.AddResearch(description, facts);
+                Knowledge.AddResearch(description, facts);
+            }
+            else
+            {
+                DreamixResearchLogList.Items.Add(DateTime.Now.ToString("HH:mm:ss") + "  Offline-Modus: keine Internetverbindung wird verwendet.");
+                DreamixResearchLogList.Items.Add(DateTime.Now.ToString("HH:mm:ss") + "  Lokale Motiv- und Stilregeln werden verwendet.");
+            }
+
             DreamixStatusText.Text = facts.Count > 0
-                ? $"{facts.Count} passende Recherchehinweise gefunden. Dreamix zeichnet das erkannte Motiv lokal …"
-                : "Keine passenden Online-Quellen erreichbar. Dreamix erstellt den Entwurf mit lokalen Motivregeln …";
+                ? $"{facts.Count} Recherchehinweise gefunden. Dreamix erstellt den Entwurf lokal …"
+                : "Dreamix erstellt den Entwurf vollständig lokal …";
 
             string researchContext = string.Join(" ", facts);
             dreamixLastFeatures = dreamixDrawing.DetectFeatures(description, style, researchContext);
@@ -109,7 +120,7 @@ public partial class MainWindow
             Knowledge.AddExperience(description, style, dreamixLastFeatures, 3);
             DreamixGoodButton.IsEnabled = true;
             DreamixBadButton.IsEnabled = true;
-            DreamixStatusText.Text = "Fertig! Dreamix hat den Cursor lokal gezeichnet. Bewerte das Ergebnis, damit sie ihre Designregeln verbessert.";
+            DreamixStatusText.Text = "Fertig! Dreamix hat den Entwurf lokal gezeichnet. Bewerte das Ergebnis, damit die lokalen Designgewichtungen angepasst werden.";
             DreamixLearningText.Text = Knowledge.BuildLearningSummary();
         }
         catch (Exception ex)
