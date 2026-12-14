@@ -139,107 +139,143 @@ internal sealed class DreamixResearchService
     {
         var facts = new List<string>();
         string cleanPrompt = Regex.Replace(prompt.Trim(), @"\s+", " ");
-        report?.Invoke($"Motiv erkannt: {cleanPrompt}");
+        string motif = RecognizeMotif(cleanPrompt);
+        bool pokemon = cleanPrompt.Contains("pokemon", StringComparison.OrdinalIgnoreCase)
+            || cleanPrompt.Contains("pokémon", StringComparison.OrdinalIgnoreCase)
+            || IsKnownPokemonName(motif);
 
-        // Search the exact subject first. This prevents a name such as Evoli
-        // from being diluted into generic results about the Pokémon games.
-        string[] queries = BuildFocusedQueries(cleanPrompt);
+        report?.Invoke($"Motiv erkannt: {motif}" + (pokemon ? " (Pokémon-Figur)" : ""));
+        report?.Invoke($"Suchbegriff für Bildersuche: {motif} Bilder");
+
+        // First search for visual descriptions, then explicitly search for images.
+        string[] queries = BuildFocusedQueries(cleanPrompt, motif, pokemon);
         foreach (string query in queries)
         {
-            report?.Invoke($"Suche gezielt nach: {query}");
+            report?.Invoke($"Suche im Internet: {query}");
             try
             {
-                string url = "https://de.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + Uri.EscapeDataString(query) + "&format=json&utf8=1&srlimit=4";
+                string url = "https://de.wikipedia.org/w/api.php?action=query&list=search&srsearch="
+                    + Uri.EscapeDataString(query) + "&format=json&utf8=1&srlimit=5";
                 using var request = new HttpRequestMessage(HttpMethod.Get, url);
-                request.Headers.UserAgent.ParseAdd("NOVA-DreamixAI/1.1 (local cursor design research)");
+                request.Headers.UserAgent.ParseAdd("NOVA-DreamixAI/1.2 (local cursor design research)");
                 using var response = await http.SendAsync(request);
                 if (!response.IsSuccessStatusCode)
                 {
-                    report?.Invoke($"Recherchequelle antwortete mit HTTP {(int)response.StatusCode}.");
+                    report?.Invoke($"Textsuche antwortete mit HTTP {(int)response.StatusCode}.");
                     continue;
                 }
+
                 using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-                if (!doc.RootElement.TryGetProperty("query", out var queryNode) || !queryNode.TryGetProperty("search", out var results)) continue;
+                if (!doc.RootElement.TryGetProperty("query", out var queryNode)
+                    || !queryNode.TryGetProperty("search", out var results)) continue;
+
                 foreach (var result in results.EnumerateArray())
                 {
                     string title = result.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "";
-                    string snippet = result.TryGetProperty("snippet", out var sn) ? Regex.Replace(sn.GetString() ?? "", "<.*?>", " ") : "";
+                    string snippet = result.TryGetProperty("snippet", out var sn)
+                        ? Regex.Replace(sn.GetString() ?? "", "<.*?>", " ") : "";
                     snippet = System.Net.WebUtility.HtmlDecode(snippet).Trim();
                     if (title.Length == 0 || snippet.Length < 8) continue;
-                    if (IsLikelyIrrelevantTitle(title, cleanPrompt))
+                    if (IsLikelyIrrelevantTitle(title, motif))
                     {
-                        report?.Invoke($"Übersprungen (passt nicht zum Motiv): {title}");
+                        report?.Invoke($"Übersprungen (kein Motivtreffer): {title}");
                         continue;
                     }
+
                     string fact = $"{title}: {snippet}";
                     if (!facts.Contains(fact, StringComparer.OrdinalIgnoreCase))
                     {
                         facts.Add(fact);
-                        report?.Invoke($"Übernommen: {title}");
+                        report?.Invoke($"Merkmal-Information übernommen: {title}");
                     }
                 }
             }
             catch (Exception ex)
             {
-                report?.Invoke($"Quelle nicht erreichbar: {ex.Message}");
+                report?.Invoke($"Textsuche nicht erreichbar: {ex.Message}");
             }
-            if (facts.Count >= 5) break;
+            if (facts.Count >= 6) break;
         }
 
-        // A separate image-catalog search is logged as a visual reference lead.
-        // It does not silently pretend that a web image has already been traced.
-        string visualTerm = GetVisualSearchTerm(cleanPrompt);
-        report?.Invoke($"Prüfe zusätzlich visuelle Referenzen zu: {visualTerm}");
+        // Search the Wikimedia Commons image catalogue with the word "Bilder".
+        string visualTerm = motif + (pokemon ? " Pokémon" : "") + " Bilder";
+        report?.Invoke($"Suche nach Bildern: {visualTerm}");
         try
         {
-            string commonsUrl = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" + Uri.EscapeDataString(visualTerm) + "&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json&utf8=1";
+            string commonsUrl = "https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch="
+                + Uri.EscapeDataString(visualTerm)
+                + "&gsrnamespace=6&gsrlimit=8&prop=imageinfo&iiprop=url&iiurlwidth=640&format=json&utf8=1";
             using var request = new HttpRequestMessage(HttpMethod.Get, commonsUrl);
-            request.Headers.UserAgent.ParseAdd("NOVA-DreamixAI/1.1 (local cursor design research)");
+            request.Headers.UserAgent.ParseAdd("NOVA-DreamixAI/1.2 (local cursor design research)");
             using var response = await http.SendAsync(request);
             if (response.IsSuccessStatusCode)
             {
                 using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-                if (doc.RootElement.TryGetProperty("query", out var q) && q.TryGetProperty("pages", out var pages))
+                if (doc.RootElement.TryGetProperty("query", out var q)
+                    && q.TryGetProperty("pages", out var pages))
                 {
+                    int imageCount = 0;
                     foreach (var page in pages.EnumerateObject())
                     {
                         string title = page.Value.TryGetProperty("title", out var t) ? t.GetString() ?? "" : "";
-                        report?.Invoke("Visueller Referenztreffer: " + title);
-                        if (facts.Count < 6) facts.Add("Visuelle Referenz gefunden: " + title);
+                        if (string.IsNullOrWhiteSpace(title)) continue;
+                        imageCount++;
+                        report?.Invoke($"Bildtreffer {imageCount}: {title}");
+                        facts.Add("Bildreferenz: " + title);
                     }
+                    if (imageCount == 0)
+                        report?.Invoke("Keine passenden Bilder im Wikimedia-Commons-Katalog gefunden.");
                 }
-                else report?.Invoke("Keine passende freie Bildreferenz im Wikimedia-Commons-Katalog gefunden.");
+                else report?.Invoke("Keine passenden Bilder im Wikimedia-Commons-Katalog gefunden.");
             }
+            else report?.Invoke($"Bildersuche antwortete mit HTTP {(int)response.StatusCode}.");
         }
-        catch (Exception ex) { report?.Invoke("Bildkatalog nicht erreichbar: " + ex.Message); }
+        catch (Exception ex)
+        {
+            report?.Invoke("Bildersuche nicht erreichbar: " + ex.Message);
+        }
 
-        if (facts.Count == 0) report?.Invoke("Keine passenden Fakten gefunden; Dreamix verwendet lokale Motivregeln.");
-        report?.Invoke($"Recherche abgeschlossen: {facts.Count} Hinweise gesammelt.");
-        return facts.Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToArray();
+        if (facts.Count == 0)
+            report?.Invoke("Keine passenden Informationen gefunden; Dreamix verwendet lokale Motivregeln.");
+        report?.Invoke($"Recherche abgeschlossen: {facts.Count} Hinweise und Bildtreffer gesammelt.");
+        return facts.Distinct(StringComparer.OrdinalIgnoreCase).Take(12).ToArray();
     }
 
-    private static string[] BuildFocusedQueries(string prompt)
+    private static string RecognizeMotif(string prompt)
     {
-        string normalized = prompt.Trim();
-        bool eevee = normalized.Contains("evoli", StringComparison.OrdinalIgnoreCase) || normalized.Contains("eevee", StringComparison.OrdinalIgnoreCase);
-        if (eevee)
-            return new[] { "Evoli Pokémon Aussehen Merkmale", "Evoli Pokémon Körper Ohren Schweif Fell", "Eevee Pokémon appearance" };
-
-        string subject = Regex.Replace(normalized, @"\b(cursor|mauszeiger|erstelle|erstellen|mache|mach|bitte|als|ein|eine|einen|der|die|das|mit|in|im|und)\b", "", RegexOptions.IgnoreCase).Trim();
-        if (subject.Length == 0) subject = normalized;
-        return new[] { subject + " Aussehen Merkmale", subject + " Form Silhouette", subject };
+        string value = Regex.Replace(prompt.Trim(), @"\s+", " ");
+        value = Regex.Replace(value,
+            @"\b(erstelle|erstellen|mach|mache|bitte|einen|eine|ein|als|cursor|mauszeiger|zeiger|bild|png|mit|für|im|in|der|die|das|und|pokemon|pokémon)\b",
+            " ", RegexOptions.IgnoreCase);
+        value = Regex.Replace(value, @"\s+", " ").Trim(' ', ',', '.', '!', '?');
+        return string.IsNullOrWhiteSpace(value) ? prompt.Trim() : value;
     }
 
-    private static string GetVisualSearchTerm(string prompt)
+    private static bool IsKnownPokemonName(string motif)
     {
-        if (prompt.Contains("evoli", StringComparison.OrdinalIgnoreCase) || prompt.Contains("eevee", StringComparison.OrdinalIgnoreCase)) return "Eevee Pokémon character";
-        return prompt.Trim() + " visual reference";
+        string[] names = { "evoli", "eevee", "pikachu", "glumanda", "glurak", "schiggy", "bisaknosp", "bisasam", "mew", "mewtu", "pummeluff", "lucario", "nachtara", " aquana" };
+        return names.Any(n => motif.Contains(n.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 
-    private static bool IsLikelyIrrelevantTitle(string title, string prompt)
+    private static string[] BuildFocusedQueries(string prompt, string motif, bool pokemon)
     {
-        if (prompt.Contains("evoli", StringComparison.OrdinalIgnoreCase) || prompt.Contains("eevee", StringComparison.OrdinalIgnoreCase))
-            return title.Contains("Let's Go", StringComparison.OrdinalIgnoreCase) || title.Contains("Spiel", StringComparison.OrdinalIgnoreCase) || title.Contains("Nintendo", StringComparison.OrdinalIgnoreCase);
+        string suffix = pokemon ? " Pokémon" : "";
+        return new[]
+        {
+            motif + suffix + " Aussehen Merkmale",
+            motif + suffix + " Bilder",
+            motif + suffix + " Körper Form Silhouette"
+        };
+    }
+
+    private static bool IsLikelyIrrelevantTitle(string title, string motif)
+    {
+        // Avoid game/product pages when the request is a character or creature.
+        if (IsKnownPokemonName(motif))
+            return title.Contains("Let's Go", StringComparison.OrdinalIgnoreCase)
+                || title.Contains("Nintendo", StringComparison.OrdinalIgnoreCase)
+                || title.Contains("Spiel", StringComparison.OrdinalIgnoreCase)
+                || title.Contains("Videospiel", StringComparison.OrdinalIgnoreCase);
         return false;
     }
 
