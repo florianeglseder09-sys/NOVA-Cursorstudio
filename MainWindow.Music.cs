@@ -309,6 +309,8 @@ public partial class MainWindow : Window
         BackgroundDesignView.Visibility = Visibility.Collapsed;
         MusicView.Visibility = Visibility.Visible;
         CursorAnimationView.Visibility = Visibility.Collapsed;
+        ClickLabView.Visibility = Visibility.Collapsed;
+        ClickLabTabButton.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(40, 24, 63));
         CursorAnimationTabButton.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(40, 24, 63));
         ApplyButton.Visibility = Visibility.Collapsed;
         SelectionTabButton.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(40, 24, 63));
