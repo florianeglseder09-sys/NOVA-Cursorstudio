@@ -98,6 +98,8 @@
         </StackPanel>
 
         <WrapPanel Grid.Row="1" Margin="0,0,0,14">
+            <Button Content="⌂  NOVA DASHBOARD" Click="OpenNOVADashboard_Click"
+                    Width="175" Margin="0,0,10,0" Background="#7136A8" BorderBrush="#D8B4FE"/>
             <Button x:Name="SelectionTabButton" Content="⌖  CURSORAUSWAHL"
                     Click="ShowSelection_Click" Width="155" Margin="0,0,10,0"
                     Background="#7136A8" BorderBrush="#D8B4FE"/>
