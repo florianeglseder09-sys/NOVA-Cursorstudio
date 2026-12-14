@@ -28,7 +28,8 @@ public partial class MainWindow
         Eraser,
         Fill,
         Line,
-        Select
+        Select,
+        Eyedropper
     }
 
     private sealed class EditorLayer
@@ -207,7 +208,7 @@ public partial class MainWindow
                 {
                     Width = 1,
                     Height = 1,
-                    Fill = new SolidColorBrush(currentColor),
+                    Fill = new SolidColorBrush(GetEditorStrokeColor()),
                     IsHitTestVisible = false,
                     SnapsToDevicePixels = true
                 };
@@ -437,6 +438,7 @@ public partial class MainWindow
         FinishLineIfNeeded();
         currentTool = EditorTool.Select;
         currentStroke = null;
+        mirrorStroke = null;
         eraserBitmap = null;
         pixelLinePoints.Clear();
         pixelStrokeVisited.Clear();
@@ -759,7 +761,7 @@ public partial class MainWindow
         {
             linePreview = new System.Windows.Shapes.Line
             {
-                Stroke = new SolidColorBrush(currentColor),
+                Stroke = new SolidColorBrush(GetEditorStrokeColor()),
                 StrokeThickness = pixelMode ? GetPixelBrushSize() : Math.Clamp(PenSizeSlider.Value, 1, 32),
                 StrokeStartLineCap = PenLineCap.Round,
                 StrokeEndLineCap = PenLineCap.Round,
@@ -775,7 +777,7 @@ public partial class MainWindow
             {
                 Width = markerSize,
                 Height = markerSize,
-                Fill = new SolidColorBrush(currentColor),
+                Fill = new SolidColorBrush(GetEditorStrokeColor()),
                 Stroke = WpfBrushes.White,
                 StrokeThickness = 1,
                 IsHitTestVisible = false
@@ -1231,6 +1233,13 @@ public partial class MainWindow
             position.X >= DrawingCanvas.Width || position.Y >= DrawingCanvas.Height)
             return;
 
+        if (currentTool == EditorTool.Eyedropper)
+        {
+            PickColorAt(position);
+            e.Handled = true;
+            return;
+        }
+
         if (currentTool == EditorTool.Select && !pixelMode)
         {
             SelectionHandle handle = GetSelectionHandle(position);
@@ -1294,7 +1303,7 @@ public partial class MainWindow
                 SaveUndoSnapshot();
                 currentStroke = new Polyline
                 {
-                    Stroke = new SolidColorBrush(currentColor),
+                    Stroke = new SolidColorBrush(GetEditorStrokeColor()),
                     StrokeThickness = Math.Clamp(PenSizeSlider.Value, 1, 32),
                     StrokeStartLineCap = PenLineCap.Round,
                     StrokeEndLineCap = PenLineCap.Round,
@@ -1351,7 +1360,7 @@ public partial class MainWindow
         isDrawing = true;
         currentStroke = new Polyline
         {
-            Stroke = new SolidColorBrush(currentColor),
+            Stroke = new SolidColorBrush(GetEditorStrokeColor()),
             StrokeThickness = Math.Clamp(PenSizeSlider.Value, 1, 32),
             StrokeStartLineCap = PenLineCap.Round,
             StrokeEndLineCap = PenLineCap.Round,
@@ -1360,6 +1369,21 @@ public partial class MainWindow
             IsHitTestVisible = false
         };
         ActiveLayer.Children.Add(currentStroke);
+        mirrorStroke = null;
+        if (SymmetryCheckBox?.IsChecked == true)
+        {
+            mirrorStroke = new Polyline
+            {
+                Stroke = new SolidColorBrush(GetEditorStrokeColor()),
+                StrokeThickness = currentStroke.StrokeThickness,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round,
+                Points = new PointCollection { new System.Windows.Point(DrawingCanvas.Width - position.X, position.Y) },
+                IsHitTestVisible = false
+            };
+            ActiveLayer.Children.Add(mirrorStroke);
+        }
         DrawingCanvas.CaptureMouse();
         e.Handled = true;
     }
@@ -1403,6 +1427,8 @@ public partial class MainWindow
         else if (currentTool == EditorTool.Pen)
         {
             currentStroke?.Points.Add(position);
+            if (mirrorStroke != null)
+                mirrorStroke.Points.Add(new System.Windows.Point(DrawingCanvas.Width - position.X, position.Y));
         }
         else if (currentTool == EditorTool.Eraser)
         {
@@ -1432,6 +1458,7 @@ public partial class MainWindow
     {
         isDrawing = false;
         currentStroke = null;
+        mirrorStroke = null;
         eraserBitmap = null;
         pixelStrokeVisited.Clear();
 
@@ -1465,7 +1492,8 @@ public partial class MainWindow
             96,
             PixelFormats.Pbgra32);
 
-        rendered.Render(ActiveLayer);
+        // Begrenzungen aus allen aktuell sichtbaren Ebenen berücksichtigen.
+        rendered.Render(DrawingCanvas);
 
         eraserBitmap = new WriteableBitmap(rendered);
 
@@ -1587,7 +1615,7 @@ public partial class MainWindow
         byte targetR = sourcePixels[seedIndex + 2];
         byte targetA = sourcePixels[seedIndex + 3];
 
-        const int colorTolerance = 24;
+        int colorTolerance = (int)Math.Clamp(FillToleranceSlider?.Value ?? 24, 0, 100);
         const byte transparentThreshold = 16;
 
         bool MatchesTarget(int pixelIndex)
@@ -2093,5 +2121,191 @@ public partial class MainWindow
         {
             WpfMessageBox.Show("Das Design konnte nicht gespeichert werden:\n" + ex.Message, "NOVA CURSORS", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    private Polyline? mirrorStroke;
+
+    private Color GetEditorStrokeColor()
+    {
+        double opacity = Math.Clamp(BrushOpacitySlider?.Value ?? 100, 5, 100) / 100.0;
+        return Color.FromArgb((byte)Math.Round(currentColor.A * opacity),
+            currentColor.R, currentColor.G, currentColor.B);
+    }
+
+    private void EyedropperTool_Click(object sender, RoutedEventArgs e)
+    {
+        currentTool = EditorTool.Eyedropper;
+        PreviewHelpForEditor("Pipette: Klicke auf eine sichtbare Farbe in der Zeichenfläche.");
+    }
+
+    private void PickColorAt(System.Windows.Point point)
+    {
+        try
+        {
+            int width = Math.Clamp((int)Math.Round(DrawingCanvas.Width), 1, MaximumCanvasSize);
+            int height = Math.Clamp((int)Math.Round(DrawingCanvas.Height), 1, MaximumCanvasSize);
+            var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(DrawingCanvas);
+            int x = Math.Clamp((int)(point.X * width / DrawingCanvas.Width), 0, width - 1);
+            int y = Math.Clamp((int)(point.Y * height / DrawingCanvas.Height), 0, height - 1);
+            byte[] pixel = new byte[4];
+            bitmap.CopyPixels(new Int32Rect(x, y, 1, 1), pixel, 4, 0);
+            byte a = pixel[3];
+            if (a == 0) return;
+            currentColor = Color.FromArgb(a,
+                (byte)Math.Clamp(pixel[2] * 255 / a, 0, 255),
+                (byte)Math.Clamp(pixel[1] * 255 / a, 0, 255),
+                (byte)Math.Clamp(pixel[0] * 255 / a, 0, 255));
+            UpdateEditorColorUi();
+            PreviewHelpForEditor("Farbe übernommen.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Die Farbe konnte nicht übernommen werden: {ex.Message}",
+                "NOVA Cursorstudio", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void UpdateEditorColorUi()
+    {
+        if (CurrentColorPreview != null) CurrentColorPreview.Background = new SolidColorBrush(currentColor);
+        if (RedBox != null) RedBox.Text = currentColor.R.ToString();
+        if (GreenBox != null) GreenBox.Text = currentColor.G.ToString();
+        if (BlueBox != null) BlueBox.Text = currentColor.B.ToString();
+    }
+
+    private void AddPaletteColor_Click(object sender, RoutedEventArgs e)
+    {
+        if (PaletteGrid == null) return;
+        string hex = currentColor.ToString();
+        foreach (var child in PaletteGrid.Children)
+            if (child is Button existing && string.Equals(existing.Tag?.ToString(), hex, StringComparison.OrdinalIgnoreCase))
+                return;
+        var button = new Button
+        {
+            Content = " ", Tag = hex,
+            Background = new SolidColorBrush(currentColor),
+            BorderBrush = Brushes.White, BorderThickness = new Thickness(1),
+            Margin = new Thickness(2), Height = 25,
+            ToolTip = $"Gespeicherte Farbe {hex}"
+        };
+        button.Click += PaletteColor_Click;
+        PaletteGrid.Children.Add(button);
+    }
+
+    private void ApplyGradient_Click(object sender, RoutedEventArgs e)
+    {
+        EnsureLayers();
+        SaveUndoSnapshot();
+        var gradient = new LinearGradientBrush
+        {
+            StartPoint = new System.Windows.Point(0, 0.5),
+            EndPoint = new System.Windows.Point(1, 0.5),
+            MappingMode = BrushMappingMode.RelativeToBoundingBox
+        };
+        gradient.GradientStops.Add(new GradientStop(GetEditorStrokeColor(), 0));
+        gradient.GradientStops.Add(new GradientStop(Color.FromArgb(0, currentColor.R, currentColor.G, currentColor.B), 1));
+        var rectangle = new Rectangle
+        {
+            Width = DrawingCanvas.Width, Height = DrawingCanvas.Height,
+            Fill = gradient, IsHitTestVisible = false
+        };
+        ActiveLayer.Children.Add(rectangle);
+        PreviewHelpForEditor("Farbverlauf wurde auf der aktiven Ebene angelegt.");
+    }
+
+    private void ExportEditorPng_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            int width = Math.Clamp((int)Math.Round(DrawingCanvas.Width), 1, MaximumCanvasSize);
+            int height = Math.Clamp((int)Math.Round(DrawingCanvas.Height), 1, MaximumCanvasSize);
+            var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            bitmap.Render(DrawingCanvas);
+            var dialog = new SaveFileDialog
+            {
+                Title = "Cursor-Design als PNG exportieren",
+                Filter = "PNG-Bild (*.png)|*.png",
+                FileName = "NOVA-Cursor.png",
+                AddExtension = true,
+                DefaultExt = ".png"
+            };
+            if (dialog.ShowDialog(this) != true) return;
+            using var stream = File.Create(dialog.FileName);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            encoder.Save(stream);
+            PreviewHelpForEditor("PNG erfolgreich exportiert.");
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Der PNG-Export ist fehlgeschlagen: {ex.Message}",
+                "NOVA Cursorstudio", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ManageLayer_Click(object sender, RoutedEventArgs e)
+    {
+        EnsureLayers();
+        var menu = new ContextMenu();
+        var rename = new MenuItem { Header = "Aktive Ebene umbenennen" };
+        rename.Click += (_, _) => RenameActiveLayer();
+        var duplicate = new MenuItem { Header = "Aktive Ebene duplizieren" };
+        duplicate.Click += (_, _) => DuplicateActiveLayer();
+        var delete = new MenuItem { Header = "Aktive Ebene löschen" };
+        delete.IsEnabled = editorLayers.Count > 1;
+        delete.Click += (_, _) => DeleteActiveLayer();
+        menu.Items.Add(rename); menu.Items.Add(duplicate); menu.Items.Add(delete);
+        menu.PlacementTarget = sender as UIElement;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+        menu.IsOpen = true;
+    }
+
+    private void RenameActiveLayer()
+    {
+        var dialog = new Window
+        {
+            Title = "Ebene umbenennen", Width = 330, Height = 145,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = this, ResizeMode = ResizeMode.NoResize,
+            Background = new SolidColorBrush(Color.FromRgb(23, 16, 39)),
+            Foreground = Brushes.White
+        };
+        var panel = new StackPanel { Margin = new Thickness(14) };
+        var input = new TextBox { Text = editorLayers[activeLayerIndex].Name, Margin = new Thickness(0, 0, 0, 10), Padding = new Thickness(6) };
+        var ok = new Button { Content = "Übernehmen", IsDefault = true, Padding = new Thickness(8) };
+        ok.Click += (_, _) => { if (!string.IsNullOrWhiteSpace(input.Text)) { editorLayers[activeLayerIndex].Name = input.Text.Trim(); UpdateLayerDisplay(); dialog.DialogResult = true; dialog.Close(); } };
+        panel.Children.Add(input); panel.Children.Add(ok); dialog.Content = panel;
+        dialog.ShowDialog();
+    }
+
+    private void DuplicateActiveLayer()
+    {
+        EnsureLayers();
+        SaveUndoSnapshot();
+        var source = editorLayers[activeLayerIndex];
+        int width = Math.Clamp((int)Math.Round(DrawingCanvas.Width), 1, MaximumCanvasSize);
+        int height = Math.Clamp((int)Math.Round(DrawingCanvas.Height), 1, MaximumCanvasSize);
+        var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+        Visibility oldVisibility = source.Surface.Visibility;
+        source.Surface.Visibility = Visibility.Visible;
+        bitmap.Render(source.Surface);
+        source.Surface.Visibility = oldVisibility;
+        var image = new Image { Source = bitmap, Width = DrawingCanvas.Width, Height = DrawingCanvas.Height, Stretch = Stretch.Fill, IsHitTestVisible = false };
+        AddLayerSurface(source.Name + " Kopie");
+        activeLayerIndex = editorLayers.Count - 1;
+        ActiveLayer.Children.Add(image);
+        UpdateLayerDisplay();
+    }
+
+    private void DeleteActiveLayer()
+    {
+        if (editorLayers.Count <= 1) return;
+        SaveUndoSnapshot();
+        var removedSurface = editorLayers[activeLayerIndex].Surface;
+        editorLayers.RemoveAt(activeLayerIndex);
+        DrawingCanvas.Children.Remove(removedSurface);
+        activeLayerIndex = Math.Clamp(activeLayerIndex, 0, editorLayers.Count - 1);
+        UpdateLayerDisplay();
     }
 }
