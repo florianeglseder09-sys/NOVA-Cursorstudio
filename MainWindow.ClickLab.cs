@@ -121,6 +121,13 @@ public partial class MainWindow
     {
         if (!clickLabRunning || sender != clickLabTarget) return;
         e.Handled=true; clickLabHits++;
+        // Nach jedem Treffer beginnt die Zeit bis zum Verschwinden von vorn.
+        if (clickLabPointTimer != null)
+        {
+            clickLabPointTimer.Stop();
+            clickLabPointTimer.Interval = TimeSpan.FromSeconds(ClickLabSpeedSlider.Value);
+            clickLabPointTimer.Start();
+        }
         if (clickLabHits >= clickLabGoal) { FinishClickLab(true); return; }
         SpawnClickLabTarget(); UpdateClickLabScore();
     }
