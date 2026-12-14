@@ -354,8 +354,9 @@
                                      Text="Ein moderner, magischer Mauszeiger in Form eines leuchtenden violetten Kristalls, klare Silhouette, gut erkennbare Spitze."/>
                             <Border Background="#211632" BorderBrush="#65418A" BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,14,0,0">
                                 <StackPanel>
-                                    <TextBlock Text="EIGENE LERN-ENGINE · OHNE BILDKI-API" Foreground="#D8B4FE" FontSize="11" FontWeight="Bold"/>
-                                    <TextBlock Text="Dreamix recherchiert optional in Wikipedia, zeichnet den Cursor lokal und speichert Wissen sowie Bewertungen auf deinem PC. Keine API-Schlüssel und keine Bildgenerierungsgebühren." Foreground="#BCA9CE" FontSize="10" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                    <TextBlock Text="LOKALER OFFLINE-MODUS · KEINE KOSTEN" Foreground="#D8B4FE" FontSize="11" FontWeight="Bold"/>
+                                    <TextBlock Text="Dreamix zeichnet standardmäßig mit der integrierten Vektor-Engine. Lernwissen, Bilder und Bewertungen bleiben auf deinem PC. Es wird keine kostenpflichtige Bild-API aufgerufen." Foreground="#BCA9CE" FontSize="10" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                    <CheckBox x:Name="DreamixOnlineResearchCheckBox" Content="Optionale Online-Recherche erlauben (nur Text-/Bildsuche, keine Bildgenerierung)" IsChecked="False" Foreground="#E9D5FF" FontSize="10" Margin="0,9,0,0"/>
                                 </StackPanel>
                             </Border>
                             <TextBlock Text="STIL" Foreground="#C084FC"
@@ -403,7 +404,7 @@
                                 Padding="18">
                             <Grid>
                                 <TextBlock x:Name="DreamixEmptyPreviewText"
-                                           Text="Dein KI-Cursor erscheint hier"
+                                           Text="Dein Dreamix-Entwurf erscheint hier"
                                            Foreground="#9D8BAF" FontSize="13"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 <Image x:Name="DreamixPreviewImage" Stretch="Uniform"
