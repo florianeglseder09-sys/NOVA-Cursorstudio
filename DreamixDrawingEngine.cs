@@ -57,13 +57,8 @@ internal sealed class DreamixDrawingEngine
         var visual = new DrawingVisual();
         using (DrawingContext dc = visual.RenderOpen())
         {
-            // Cursor body: recognizable pointer silhouette, transparent canvas.
-            var pointer = Geometry.Parse("M 78,48 L 78,390 L 165,306 L 222,430 L 278,404 L 221,280 L 344,278 Z");
-            var gradient = new LinearGradientBrush(accent, Shift(accent, 0.48), 35);
-            dc.DrawGeometry(new SolidColorBrush(Color.FromArgb(235, dark.R, dark.G, dark.B)),
-                new Pen(new SolidColorBrush(Color.FromArgb(245, accent.R, accent.G, accent.B)), 13), pointer);
-            dc.DrawGeometry(gradient, new Pen(new SolidColorBrush(Color.FromRgb(248, 239, 255)), 4),
-                Geometry.Parse("M 103,91 L 103,330 L 164,270 L 204,357"));
+            // No generic mouse-pointer silhouette is drawn here.
+            // Dreamix draws only the requested motif on a transparent canvas.
 
             bool crystal = p.Contains("kristall") || p.Contains("diamant");
             bool flame = p.Contains("flamme") || p.Contains("feuer") || p.Contains("brenn");
@@ -93,8 +88,6 @@ internal sealed class DreamixDrawingEngine
                 DrawPixelCorners(dc, accent);
             else if (style.Contains("Cute", StringComparison.OrdinalIgnoreCase))
                 DrawCuteDetails(dc, accent);
-            else if (style.Contains("Neon", StringComparison.OrdinalIgnoreCase))
-                dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(100, accent.R, accent.G, accent.B)), 24), pointer);
         }
 
         var bitmap = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
