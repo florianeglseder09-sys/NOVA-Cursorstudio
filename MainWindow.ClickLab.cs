@@ -26,12 +26,12 @@ public partial class MainWindow
         CursorAnimationView.Visibility = Visibility.Collapsed;
         ClickLabView.Visibility = Visibility.Visible;
         ApplyButton.Visibility = Visibility.Collapsed;
-        SelectionTabButton.Background = new SolidColorBrush(Color.FromRgb(40,24,63));
-        EditorTabButton.Background = new SolidColorBrush(Color.FromRgb(40,24,63));
-        BackgroundDesignTabButton.Background = new SolidColorBrush(Color.FromRgb(40,24,63));
-        MusicTabButton.Background = new SolidColorBrush(Color.FromRgb(40,24,63));
-        CursorAnimationTabButton.Background = new SolidColorBrush(Color.FromRgb(40,24,63));
-        ClickLabTabButton.Background = new SolidColorBrush(Color.FromRgb(113,54,168));
+        SelectionTabButton.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(40,24,63));
+        EditorTabButton.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(40,24,63));
+        BackgroundDesignTabButton.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(40,24,63));
+        MusicTabButton.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(40,24,63));
+        CursorAnimationTabButton.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(40,24,63));
+        ClickLabTabButton.Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(113,54,168));
         UpdateClickLabSettingsText();
     }
 
@@ -103,7 +103,7 @@ public partial class MainWindow
         double size = ClickLabSizeSlider.Value;
         if (ClickLabCanvas.ActualWidth < size + 8 || ClickLabCanvas.ActualHeight < size + 8) return;
         if (clickLabTarget != null) ClickLabCanvas.Children.Remove(clickLabTarget);
-        clickLabTarget = new Ellipse { Width=size, Height=size, Fill=new SolidColorBrush(Color.FromRgb(192,132,252)), Stroke=Brushes.White, StrokeThickness=2, Cursor=Cursors.Hand, ToolTip="Punkt anklicken" };
+        clickLabTarget = new Ellipse { Width=size, Height=size, Fill=new SolidColorBrush(System.Windows.Media.Color.FromRgb(192,132,252)), Stroke=System.Windows.Media.Brushes.White, StrokeThickness=2, Cursor=System.Windows.Input.Cursors.Hand, ToolTip="Punkt anklicken" };
         clickLabTarget.MouseLeftButtonDown += ClickLabTarget_Click;
         ClickLabCanvas.Children.Add(clickLabTarget);
         PlaceClickLabTarget();
