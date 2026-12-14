@@ -46,6 +46,7 @@ public partial class MainWindow
         ClickLabTabButton.Background = new SolidColorBrush(Color.FromRgb(40, 24, 63));
         DreamixAITabButton.Background = new SolidColorBrush(Color.FromRgb(113, 54, 168));
         DreamixLearningText.Text = Knowledge.BuildLearningSummary();
+        RefreshDreamixTrainingImagesList();
     }
 
     private async void DreamixGenerate_Click(object sender, RoutedEventArgs e)
@@ -126,6 +127,106 @@ public partial class MainWindow
             : "Danke für die Rückmeldung. Dreamix passt die Gewichtung dieser Designmerkmale künftig an.";
         DreamixGoodButton.IsEnabled = false;
         DreamixBadButton.IsEnabled = false;
+    }
+
+    private void DreamixImportTrainingImages_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Bilder zum Dreamix-Lernen auswählen",
+            Filter = "Bilddateien|*.png;*.jpg;*.jpeg|PNG|*.png|JPEG|*.jpg;*.jpeg",
+            Multiselect = true,
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog() != true) return;
+
+        int imported = 0;
+        try
+        {
+            string folder = Path.Combine(root, "DreamixAI", "TrainingImages");
+            Directory.CreateDirectory(folder);
+            foreach (string source in dialog.FileNames)
+            {
+                try
+                {
+                    string extension = Path.GetExtension(source).ToLowerInvariant();
+                    if (extension is not (".png" or ".jpg" or ".jpeg")) continue;
+                    string destination = Path.Combine(folder, Guid.NewGuid().ToString("N") + extension);
+                    File.Copy(source, destination, false);
+                    string features = AnalyzeDreamixTrainingImage(destination);
+                    Knowledge.AddImageSample(Path.GetFileName(source), destination, features);
+                    imported++;
+                }
+                catch { /* Skip a damaged or unreadable image and continue with the remaining selection. */ }
+            }
+            RefreshDreamixTrainingImagesList();
+            DreamixLearningText.Text = Knowledge.BuildLearningSummary();
+            DreamixStatusText.Text = imported > 0
+                ? $"{imported} Lernbild(er) hinzugefügt. Dreamix hat Bildmerkmale lokal gespeichert und bezieht sie in die Stilgewichtung ein."
+                : "Es konnte kein ausgewähltes Bild importiert werden. Bitte prüfe Dateiformat und Zugriffsrechte.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Die Lernbilder konnten nicht importiert werden:\n" + ex.Message,
+                "Dreamix AI", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private string AnalyzeDreamixTrainingImage(string path)
+    {
+        var bitmap = new BitmapImage();
+        bitmap.BeginInit();
+        bitmap.CacheOption = BitmapCacheOption.OnLoad;
+        bitmap.UriSource = new Uri(Path.GetFullPath(path));
+        bitmap.EndInit();
+        bitmap.Freeze();
+
+        int width = bitmap.PixelWidth;
+        int height = bitmap.PixelHeight;
+        var converted = new FormatConvertedBitmap(bitmap, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+        int stride = width * 4;
+        byte[] pixels = new byte[stride * height];
+        converted.CopyPixels(pixels, stride, 0);
+        long r = 0, g = 0, b = 0, brightness = 0, alphaTransparent = 0;
+        int samples = 0;
+        int step = Math.Max(1, Math.Max(width, height) / 128);
+        for (int y = 0; y < height; y += step)
+        for (int x = 0; x < width; x += step)
+        {
+            int i = y * stride + x * 4;
+            byte blue = pixels[i], green = pixels[i + 1], red = pixels[i + 2], alpha = pixels[i + 3];
+            if (alpha == 0) { alphaTransparent++; continue; }
+            b += blue; g += green; r += red;
+            brightness += (red * 299 + green * 587 + blue * 114) / 1000;
+            samples++;
+        }
+        string color = "neutral";
+        if (samples > 0)
+        {
+            double ar = r / (double)samples, ag = g / (double)samples, ab = b / (double)samples;
+            color = ar > ag * 1.18 && ar > ab * 1.18 ? "warm-red" :
+                    ag > ar * 1.15 && ag > ab * 1.15 ? "green" :
+                    ab > ar * 1.15 && ab > ag * 1.15 ? "blue" :
+                    ar > 190 && ag > 170 && ab < 150 ? "gold-yellow" : "neutral";
+        }
+        string light = samples == 0 ? "unknown-brightness" : brightness / (double)samples > 170 ? "bright" : brightness / (double)samples < 85 ? "dark" : "mid-tone";
+        string transparency = alphaTransparent > 0 ? "transparent-background" : "opaque-background";
+        string format = width == height ? "square-format" : width > height ? "landscape-format" : "portrait-format";
+        return string.Join(",", color, light, transparency, format);
+    }
+
+    private void RefreshDreamixTrainingImagesList()
+    {
+        if (DreamixTrainingImagesList == null) return;
+        string folder = Path.Combine(root, "DreamixAI", "TrainingImages");
+        if (!Directory.Exists(folder))
+        {
+            DreamixTrainingImagesList.ItemsSource = null;
+            return;
+        }
+        DreamixTrainingImagesList.ItemsSource = Directory.GetFiles(folder)
+            .Where(x => new[] { ".png", ".jpg", ".jpeg" }.Contains(Path.GetExtension(x), StringComparer.OrdinalIgnoreCase))
+            .Select(x => Path.GetFileName(x)).OrderBy(x => x).ToList();
     }
 
     private void DreamixSave_Click(object sender, RoutedEventArgs e)
