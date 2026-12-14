@@ -153,7 +153,7 @@ public sealed class NOVADashboardWindow : Window
         if(SelectedProject is null) { status.Text="Bitte zuerst ein Projekt auswählen."; return; }
         var dialog=new Microsoft.Win32.SaveFileDialog { Filter="ZIP-Sicherung (*.zip)|*.zip", FileName=Path.GetFileName(SelectedProject)+"-Backup.zip" };
         if(dialog.ShowDialog(this)!=true) return;
-        System.IO.Compression.ZipFile.CreateFromDirectory(SelectedProject,dialog.FileName,true);
+        System.IO.Compression.ZipFile.CreateFromDirectory(SelectedProject, dialog.FileName);
         status.Text="Sicherung exportiert: "+dialog.FileName;
     }
     private void RefreshCursors()
