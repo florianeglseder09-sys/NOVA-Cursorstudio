@@ -143,6 +143,9 @@
                     Click="ShowDreamixAI_Click" Width="145" Margin="0"/>
         </WrapPanel>
 
+        <!-- NOVA DASHBOARD: wird im Hauptfenster statt als separates Fenster angezeigt -->
+        <Grid x:Name="DashboardViewHost" Grid.Row="2" Visibility="Collapsed"/>
+
         <!-- CURSOR-ANIMATION -->
         <Grid x:Name="CursorAnimationView" Grid.Row="2" Visibility="Collapsed">
             <Grid.RowDefinitions>

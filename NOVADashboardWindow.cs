@@ -13,7 +13,7 @@ using System.Windows.Media.Imaging;
 
 namespace NOVACursors;
 
-public sealed class NOVADashboardWindow : Window
+public sealed class NOVADashboardControl : System.Windows.Controls.UserControl
 {
     private readonly string dataRoot = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NOVA CURSORS");
@@ -23,11 +23,8 @@ public sealed class NOVADashboardWindow : Window
     private readonly WpfImage preview = new() { Width = 96, Height = 96, Stretch = Stretch.Uniform };
     private readonly WpfTextBox projectName = new() { Width = 220, Text = "Neues Projekt" };
 
-    public NOVADashboardWindow()
+    public NOVADashboardControl()
     {
-        Title = "NOVA CURSORSTUDIO – Dashboard";
-        Width = 900; Height = 680; MinWidth = 760; MinHeight = 560;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(12, 8, 22));
         Foreground = System.Windows.Media.Brushes.White;
         Directory.CreateDirectory(dataRoot);
@@ -152,7 +149,7 @@ public sealed class NOVADashboardWindow : Window
     {
         if(SelectedProject is null) { status.Text="Bitte zuerst ein Projekt auswählen."; return; }
         var dialog=new Microsoft.Win32.SaveFileDialog { Filter="ZIP-Sicherung (*.zip)|*.zip", FileName=Path.GetFileName(SelectedProject)+"-Backup.zip" };
-        if(dialog.ShowDialog(this)!=true) return;
+        if(dialog.ShowDialog(Window.GetWindow(this))!=true) return;
         System.IO.Compression.ZipFile.CreateFromDirectory(SelectedProject, dialog.FileName);
         status.Text="Sicherung exportiert: "+dialog.FileName;
     }
@@ -177,7 +174,7 @@ public sealed class NOVADashboardWindow : Window
     private void ImportCursor()
     {
         var d=new Microsoft.Win32.OpenFileDialog { Filter="Bilddateien|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.ico|Alle Dateien|*.*", Multiselect=true };
-        if(d.ShowDialog(this)!=true) return;
+        if(d.ShowDialog(Window.GetWindow(this))!=true) return;
         var folder=Path.Combine(dataRoot,"Library"); Directory.CreateDirectory(folder);
         foreach(var file in d.FileNames) {
             var dest=Path.Combine(folder,Path.GetFileNameWithoutExtension(file)+"-"+Guid.NewGuid().ToString("N")[..6]+Path.GetExtension(file));
@@ -189,7 +186,7 @@ public sealed class NOVADashboardWindow : Window
     {
         if(cursorList.SelectedItem is not CursorEntry entry || !File.Exists(entry.Path)) { status.Text="Bitte einen Cursor auswählen."; return; }
         var d=new Microsoft.Win32.SaveFileDialog { FileName=Path.GetFileName(entry.Path), Filter="Alle Dateien|*.*" };
-        if(d.ShowDialog(this)==true) { File.Copy(entry.Path,d.FileName,true); status.Text="Datei exportiert."; }
+        if(d.ShowDialog(Window.GetWindow(this))==true) { File.Copy(entry.Path,d.FileName,true); status.Text="Datei exportiert."; }
     }
     private void ShowPreview()
     {

@@ -102,6 +102,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        DashboardViewHost.Children.Add(new NOVADashboardControl());
         InitializeMusicFeature();
         Directory.CreateDirectory(root);
         LoadBackgroundDesign();
@@ -1760,7 +1761,8 @@ public partial class MainWindow : Window
 
     private void ShowBackgroundDesign_Click(object sender, RoutedEventArgs e)
     {
-        SelectionView.Visibility = Visibility.Collapsed;
+                DashboardViewHost.Visibility = Visibility.Collapsed;
+SelectionView.Visibility = Visibility.Collapsed;
         EditorView.Visibility = Visibility.Collapsed;
         BackgroundDesignView.Visibility = Visibility.Visible;
         MusicView.Visibility = Visibility.Collapsed;
@@ -1784,7 +1786,22 @@ public partial class MainWindow : Window
 
     private void OpenNOVADashboard_Click(object sender, RoutedEventArgs e)
     {
-        var dashboard = new NOVADashboardWindow { Owner = this };
-        dashboard.ShowDialog();
+        SelectionView.Visibility = Visibility.Collapsed;
+        EditorView.Visibility = Visibility.Collapsed;
+        BackgroundDesignView.Visibility = Visibility.Collapsed;
+        MusicView.Visibility = Visibility.Collapsed;
+        CursorAnimationView.Visibility = Visibility.Collapsed;
+        ClickLabView.Visibility = Visibility.Collapsed;
+        DreamixAIView.Visibility = Visibility.Collapsed;
+        DashboardViewHost.Visibility = Visibility.Visible;
+        ApplyButton.Visibility = Visibility.Collapsed;
+
+        SelectionTabButton.Background = new SolidColorBrush(Color.FromRgb(40, 24, 63));
+        EditorTabButton.Background = new SolidColorBrush(Color.FromRgb(40, 24, 63));
+        BackgroundDesignTabButton.Background = new SolidColorBrush(Color.FromRgb(40, 24, 63));
+        MusicTabButton.Background = new SolidColorBrush(Color.FromRgb(40, 24, 63));
+        CursorAnimationTabButton.Background = new SolidColorBrush(Color.FromRgb(40, 24, 63));
+        ClickLabTabButton.Background = new SolidColorBrush(Color.FromRgb(40, 24, 63));
+        DreamixAITabButton.Background = new SolidColorBrush(Color.FromRgb(40, 24, 63));
     }
 }

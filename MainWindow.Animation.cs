@@ -396,7 +396,8 @@ public partial class MainWindow
 
     private void ShowCursorAnimation_Click(object sender, RoutedEventArgs e)
     {
-        SelectionView.Visibility = Visibility.Collapsed;
+                DashboardViewHost.Visibility = Visibility.Collapsed;
+SelectionView.Visibility = Visibility.Collapsed;
         EditorView.Visibility = Visibility.Collapsed;
         BackgroundDesignView.Visibility = Visibility.Collapsed;
         MusicView.Visibility = Visibility.Collapsed;

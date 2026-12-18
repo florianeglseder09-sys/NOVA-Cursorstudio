@@ -296,7 +296,8 @@ public partial class MainWindow
 
     private void ShowSelection_Click(object sender, RoutedEventArgs e)
     {
-        FinishLineIfNeeded();
+                DashboardViewHost.Visibility = Visibility.Collapsed;
+FinishLineIfNeeded();
         SelectionView.Visibility = Visibility.Visible;
         EditorView.Visibility = Visibility.Collapsed;
         BackgroundDesignView.Visibility = Visibility.Collapsed;
@@ -320,7 +321,8 @@ public partial class MainWindow
 
     private void ShowEditor_Click(object sender, RoutedEventArgs e)
     {
-        SelectionView.Visibility = Visibility.Collapsed;
+                DashboardViewHost.Visibility = Visibility.Collapsed;
+SelectionView.Visibility = Visibility.Collapsed;
         EditorView.Visibility = Visibility.Visible;
         BackgroundDesignView.Visibility = Visibility.Collapsed;
         MusicView.Visibility = Visibility.Collapsed;
